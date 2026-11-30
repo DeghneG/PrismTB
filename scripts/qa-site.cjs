@@ -12,7 +12,7 @@ app.whenReady().then(async () => {
   const errors = []
   win.webContents.on('console-message', (e) => { if (e.level === 'error') errors.push(e.message) })
   const js = (c) => win.webContents.executeJavaScript(c)
-  const shot = async (name) => { await wait(900); fs.writeFileSync(path.join(out, name + '.png'), (await win.webContents.capturePage()).toPNG()) }
+  const shot = async (name) => { await wait(900); try { fs.writeFileSync(path.join(out, name + '.png'), (await win.webContents.capturePage()).toPNG()) } catch (e) { console.log('capture failed:', name, e.message) } }
   const load = async () => { await win.loadFile(path.join(__dirname, '..', 'website', 'dist', 'index.html')); await wait(2600) }
   const scrollTo = (id) => js(`(() => { const el = document.getElementById('${id}'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 0); })()`)
 

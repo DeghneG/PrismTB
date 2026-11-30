@@ -1,27 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import App from '@app/App.jsx'
+import LeftIsland from '@app/components/LeftIsland.jsx'
+import RightIsland from '@app/components/RightIsland.jsx'
+import { QuickPanel, CalendarPanel } from '@app/components/TrayPanels.jsx'
 import '@app/bar.css'
 import './site.css'
 import { SITE, releaseUrl, latestUrl } from './site.config.js'
-import { Arrow, Dash, Down, Github, PrismMark, Windows } from './icons.jsx'
+import Stage from './Stage.jsx'
+import { Win, CodeBody, BrowserBody, PlayerBody } from './Faux.jsx'
+import { Dash, Down, Github, PrismMark, Windows } from './icons.jsx'
 
-// The look the demo bar starts with, and what each part of the page asks the bar to wear while it is in view.
+// The look the demo bars start with, and what each part of the page asks the main bar to wear while it is in view.
 const BASE_LOOK = {
   theme: 'dark', accent: '#7cc4ff', style: 'islands', opacity: 70, blur: 40, uiScale: 1, reduceMotion: false,
   showWeather: true, showSystem: true, showMusic: true, city: 'Manila', cityLat: null, cityLon: null, pins: null,
 }
+const MONITOR_LOOK = { ...BASE_LOOK, style: 'clear', accent: '#9be564' }
 const ACCENTS = ['#7cc4ff', '#ff8fb1', '#9be564', '#ffb454']
-// The app's own tile colours, for the monitors diagram.
-const TILES = ['linear-gradient(160deg,#fde68a,#f59e0b)', 'linear-gradient(160deg,#5eead4,#0284c7)', 'linear-gradient(160deg,#7aa2ff,#2a3fd6)', 'linear-gradient(160deg,#d8b4fe,#7c3aed)', 'linear-gradient(160deg,#52525b,#18181b)', 'linear-gradient(160deg,#86efac,#16a34a)', 'linear-gradient(160deg,#cbd5e1,#475569)']
-const STYLES = [
-  ['islands', 'Islands', 'Floating glass, the default look.'],
-  ['bar', 'Bar', 'One continuous translucent strip.'],
-  ['clear', 'Clear', 'No glass. Just icons on your wallpaper.'],
-]
+const STYLES = [['islands', 'Islands'], ['bar', 'Bar'], ['clear', 'Clear']]
 
 const prefersReducedMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-// Sample numbers so the bar looks alive. None of this is real data and the footer says so.
+// Sample numbers so the bars look alive. None of this is real data and the footer says so.
 function useDemoData() {
   const [stats, setStats] = useState({ cpu: 18, ram: 43 })
   useEffect(() => {
@@ -38,8 +38,6 @@ function useDemoData() {
     weather: { temp: 26, text: 'Clear', city: 'Manila' },
   }
 }
-
-const openPanel = (name) => window.dispatchEvent(new CustomEvent('prismtb:panel', { detail: name }))
 
 function Choice({ label, value, options, onChange }) {
   return (
@@ -64,27 +62,62 @@ function Range({ label, value, min, max, unit, onChange }) {
   )
 }
 
-function Try({ children, panel }) {
+// What each tab makes the big sample desktop show.
+const TABS = [
+  { id: 'preview', title: 'Hover for a live preview', text: 'Rest on a running app to see each of its windows.', stage: { hover: 'browser' } },
+  { id: 'pin', title: 'Pin what you like', text: 'Right-click to pin, unpin or move. The Start menu pins too.', stage: { menu: 'code' } },
+  { id: 'start', title: 'Its own Start menu', text: 'Your apps with their real icons, and the power buttons.', stage: { panel: 'start' } },
+  { id: 'search', title: 'Search that does sums', text: 'Apps, quick maths and the web from one box.', stage: { panel: 'search', query: '12*(3+4)' } },
+]
+
+function Theatre({ demo }) {
+  const [tab, setTab] = useState('preview')
+  const [nonce, setNonce] = useState(0) // choosing a tab again resets the stage, even if the visitor closed the menu
+  const cur = TABS.find((t) => t.id === tab)
   return (
-    <button type="button" className="s-try" data-keep-panel onClick={() => openPanel(panel)}>
-      {children}<Arrow />
-    </button>
+    <>
+      <div className="s-tabs" role="tablist" aria-label="What the bar can do">
+        {TABS.map((t) => (
+          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'on' : ''} onClick={() => { setTab(t.id); setNonce((n) => n + 1) }}>
+            <span className="s-tab-title">{t.title}</span>
+            <span className="s-tab-text">{t.text}</span>
+          </button>
+        ))}
+      </div>
+      <Stage appKey={tab + nonce} look={BASE_LOOK} demo={demo} desk="a" wall="a" {...cur.stage} label={`The bar showing: ${cur.title}`} />
+    </>
+  )
+}
+
+// The side islands and panels, shown as the real components laid out together.
+function Glance({ demo }) {
+  const [audio, setAudio] = useState({ volume: 62, muted: false })
+  const tray = { net: { type: 'wifi', name: 'Home Wi-Fi', connected: true }, audio, battery: null, chevron: true }
+  return (
+    <div className="s-collage">
+      <LeftIsland stats={demo.stats} np={demo.np} weather={demo.weather} hasCity onSetup={() => {}} show={BASE_LOOK} />
+      <RightIsland tray={tray} panel={null} onPanel={() => {}} onSettings={() => {}} />
+      <QuickPanel tray={tray} setVolume={(v) => setAudio({ volume: v, muted: false })} setMute={(m) => setAudio((a) => ({ ...a, muted: m }))} />
+      <CalendarPanel />
+    </div>
   )
 }
 
 export default function Site() {
   const [look, setLook] = useState(BASE_LOOK)
-  const touched = useRef(false) // once the visitor drives the bar, the page stops re-skinning it on scroll
+  const touched = useRef(false) // once the visitor drives the bars, the page stops re-skinning the main one on scroll
   const [hint, setHint] = useState(true)
+  const [atTop, setAtTop] = useState(true)
   const demo = useDemoData()
+  // The bar's self-running hover preview would cover the hero text on narrow screens, so it is for wide ones only.
+  const [wide] = useState(() => window.matchMedia('(min-width: 1181px)').matches)
 
-  // The visitor's own changes (from the page controls or the bar's own settings panel).
   const change = useCallback((patch) => {
     touched.current = true
     setLook((l) => ({ ...l, ...patch }))
   }, [])
 
-  // While a section is in view it asks the bar to wear a look that fits what it is saying.
+  // While a section is in view it asks the main bar to wear a look that fits what it is saying.
   useEffect(() => {
     if (prefersReducedMotion()) return
     const els = [...document.querySelectorAll('[data-look]')]
@@ -99,8 +132,7 @@ export default function Site() {
     return () => io.disconnect()
   }, [])
 
-  // The hint above the bar shows only at the top of the page, and goes away for good once the visitor uses the bar.
-  const [atTop, setAtTop] = useState(true)
+  // The hint above the main bar shows only at the top of the page, and goes away for good once the visitor uses the bar.
   useEffect(() => {
     const used = (e) => { if (e.target.closest('.bar-host .island, .bar-host .panel')) setHint(false) }
     document.addEventListener('mousedown', used)
@@ -110,12 +142,11 @@ export default function Site() {
     return () => { document.removeEventListener('mousedown', used); window.removeEventListener('scroll', onScroll) }
   }, [])
 
-  const pickRail = (key) => {
+  const pickLook = (key) => {
     if (key === 'retro') change({ theme: 'retro', accent: '#ffb454', style: 'islands' })
     else change({ theme: 'dark', accent: BASE_LOOK.accent, style: key })
   }
-  const railActive = look.theme === 'retro' ? 'retro' : look.style
-
+  const lookActive = look.theme === 'retro' ? 'retro' : look.style
   const published = SITE.releasePublished
 
   return (
@@ -135,13 +166,19 @@ export default function Site() {
       </header>
 
       <main id="main">
-        {/* ---------- hero ---------- */}
+        {/* ---------- hero: a sample desktop, with the live bar at its foot ---------- */}
         <section id="top" className="s-hero" data-look='{"style":"islands","theme":"dark","accent":"#7cc4ff"}'>
+          <div className="s-hero-desk" aria-hidden="true">
+            <Win title="New tab" className="d1"><BrowserBody /></Win>
+            <Win title="App.jsx" className="d2 front"><CodeBody /></Win>
+            <Win title="Now playing" className="d3"><PlayerBody /></Win>
+          </div>
+
           <div className="s-hero-copy">
             <h1>Your taskbar, now <em>floating glass.</em></h1>
             <p className="s-lead">
-              PrismTB replaces the flat Windows taskbar with glass islands: your real apps, your real tray, and a bar on every monitor.
-              The one at the bottom of this page is live. Click it.
+              PrismTB swaps the flat Windows taskbar for glass islands. Real apps, real tray, a bar on every monitor.
+              The one at the bottom of this page is live.
             </p>
             <div className="s-cta">
               <a className="s-btn s-btn-primary" href={latestUrl}>{published ? <Windows /> : <Github />}{published ? 'Download for Windows' : 'Get it on GitHub'}</a>
@@ -154,78 +191,51 @@ export default function Site() {
                 ? `Free · source on GitHub · Windows 10 tested · v${SITE.version} · Unsigned, so SmartScreen asks once`
                 : 'Free · source on GitHub · Windows 10 tested · The first release is on its way'}
             </p>
+            <div className="s-try-looks" role="radiogroup" aria-label="Try a look on the live bar">
+              <span>Try a look</span>
+              {[...STYLES, ['retro', 'Retro']].map(([key, name]) => (
+                <button key={key} type="button" role="radio" aria-checked={lookActive === key} className={lookActive === key ? 'on' : ''} onClick={() => pickLook(key)}>{name}</button>
+              ))}
+            </div>
             <p className="s-phone-note">PrismTB is a Windows desktop app. On a small screen you are seeing a preview of its dock.</p>
-          </div>
-
-          <div className="s-rail" role="radiogroup" aria-label="Preview a look on the live bar">
-            {[...STYLES, ['retro', 'Retro', 'Warm brown glass and an amber accent.']].map(([key, name, blurb]) => (
-              <button key={key} type="button" role="radio" aria-checked={railActive === key} className={railActive === key ? 'on' : ''} onClick={() => pickRail(key)}>
-                <span className="s-rail-name">{name}</span>
-                <span className="s-rail-blurb">{blurb}</span>
-              </button>
-            ))}
           </div>
         </section>
 
         {/* ---------- a real taskbar ---------- */}
         <section id="taskbar" className="s-section" data-look='{"style":"islands","theme":"dark","accent":"#7cc4ff"}'>
-          <div className="s-two">
-            <div className="s-head">
-              <h2>A real taskbar, not a skin.</h2>
-              <p>It shows the windows you actually have open, and it behaves like part of Windows. Try each of these on the bar below.</p>
-            </div>
-            <ul className="s-rows">
-              <li>
-                <div><h3>Hover for a live preview</h3><p>Rest on an app that is running and you see a thumbnail of each of its windows.</p></div>
-              </li>
-              <li>
-                <div><h3>Pin what you like</h3><p>Right-click an icon to pin, unpin or move it. Right-click any app in the Start menu to pin it too.</p></div>
-              </li>
-              <li>
-                <div><h3>Its own Start menu</h3><p>Your installed apps with their real icons, a suggested row, and power actions.</p></div>
-                <Try panel="start">Open Start</Try>
-              </li>
-              <li>
-                <div><h3>Search that does sums</h3><p>Find an app, work out <b>12*(3+4)</b>, or search the web, from one box.</p></div>
-                <Try panel="search">Open Search</Try>
-              </li>
-            </ul>
+          <div className="s-intro">
+            <h2>A real taskbar. Not a skin.</h2>
+            <p>Your actual windows, previews, pinning, Start and search. Pick one and watch the bar do it.</p>
           </div>
+          <Theatre demo={demo} />
         </section>
 
         {/* ---------- glance ---------- */}
-        <section id="glance" className="s-section" data-look='{"style":"bar","theme":"dark","accent":"#7cc4ff"}'>
-          <div className="s-two">
+        <section id="glance" className="s-section s-glance" data-look='{"style":"bar","theme":"dark","accent":"#7cc4ff"}'>
+          <div className="s-two s-two-flip">
             <div className="s-head">
-              <h2>Everything at a glance.</h2>
-              <p>The side islands keep the small things in sight, so you stop opening apps just to check.</p>
+              <h2>Everything, at a glance.</h2>
+              <p>Weather, CPU, what's playing, volume, the calendar. Without opening a thing.</p>
+              <ul className="s-bullets">
+                <li>Volume and network are the real Windows ones.</li>
+                <li>The ^ opens Windows' own hidden-icons flyout, so every icon keeps its menus.</li>
+                <li>The bell opens the Windows notification centre.</li>
+              </ul>
             </div>
-            <ul className="s-rows">
-              <li><div><h3>Weather, CPU and RAM, now playing</h3><p>Weather for the city you choose, live processor and memory rings, and the track playing through Windows.</p></div></li>
-              <li>
-                <div><h3>Volume and network, for real</h3><p>The slider sets your actual Windows volume. The icon shows whether you are on Wi-Fi or Ethernet.</p></div>
-                <Try panel="quick">Open quick settings</Try>
-              </li>
-              <li>
-                <div><h3>The hidden-icons ^ button</h3><p>It opens Windows' own flyout, so every icon keeps its real clicks and menus.</p></div>
-              </li>
-              <li>
-                <div><h3>Calendar and notifications</h3><p>A month view from the clock. The bell opens the Windows notification centre.</p></div>
-                <Try panel="calendar">Open the calendar</Try>
-              </li>
-            </ul>
+            <Glance demo={demo} />
           </div>
         </section>
 
         {/* ---------- make it yours ---------- */}
         <section id="looks" className="s-section s-looks">
-          <div className="s-two">
-            <div className="s-head">
-              <h2>Make it yours.</h2>
-              <p>Three styles, three themes, four accents, and sliders for the glass. Everything here changes the live bar right now, and it all lives in PrismTB's settings panel too.</p>
-            </div>
+          <div className="s-intro">
+            <h2>Make it yours.</h2>
+            <p>Change anything here. The bar on this page changes with it.</p>
+          </div>
+          <div className="s-looks-grid">
+            <Stage look={look} onLook={change} demo={demo} desk="b" wall="b" label="A sample desktop wearing the look you choose" />
             <div className="s-controls">
-              <Choice label="Style" value={look.style} options={STYLES.map(([k, n]) => [k, n])} onChange={(v) => change({ style: v })} />
+              <Choice label="Style" value={look.style} options={STYLES} onChange={(v) => change({ style: v })} />
               <Choice
                 label="Theme" value={look.theme}
                 options={[['dark', 'Dark'], ['light', 'Light'], ['retro', 'Retro']]}
@@ -249,95 +259,91 @@ export default function Site() {
 
         {/* ---------- every monitor ---------- */}
         <section id="monitors" className="s-section" data-look='{"style":"clear","theme":"dark","accent":"#9be564"}'>
-          <div className="s-two">
-            <div className="s-head">
-              <h2>Every monitor gets a bar.</h2>
-              <p>PrismTB draws a bar on each screen and reserves its own strip, so maximized windows stop above it instead of sliding underneath.</p>
-              <p>Prefer one? Set <b>Show bar on</b> to Main only and your other monitors keep their normal taskbar. Plugging a monitor in or out is handled for you.</p>
-            </div>
-            <figure className="s-monitors" aria-label="Two monitors, each with a PrismTB bar and a reserved strip">
-              <div className="s-screens">
-              {['a', 'b'].map((k) => (
-                <div key={k} className={`s-screen s-screen-${k}`}>
-                  <span className="s-win" />
-                  <span className="s-reserve" />
-                  <span className="s-minibar">{TILES.map((bg) => <i key={bg} style={{ background: bg }} />)}</span>
-                </div>
-              ))}
-              </div>
-              <figcaption>The dashed line is each bar's reserved strip: maximized windows stop above it. Each extra bar costs roughly 25 MB of memory.</figcaption>
-            </figure>
+          <div className="s-intro">
+            <h2>A bar on every screen.</h2>
+            <p>Windows stop above each bar instead of sliding under it. Prefer one? Set Show bar on to Main only and your other monitors keep their normal taskbar.</p>
           </div>
+          <div className="s-monitors">
+            <Stage look={MONITOR_LOOK} demo={demo} desk="a" wall="a" reserve label="First monitor with its own bar" />
+            <Stage className="s-monitor-b" look={MONITOR_LOOK} demo={demo} desk="c" wall="b" reserve label="Second monitor with its own bar" />
+          </div>
+          <p className="s-caption">The dashed line is each bar's reserved strip. Each extra bar costs roughly 25 MB of memory.</p>
         </section>
 
         {/* ---------- safe ---------- */}
         <section id="safe" className="s-section" data-look='{"style":"islands","theme":"retro","accent":"#ffb454"}'>
-          <div className="s-two">
-            <div className="s-head">
-              <h2>Safe to try. Easy to undo.</h2>
-              <p>Replacing part of Windows should never cost you your taskbar. Here is exactly what PrismTB does, and what it doesn't.</p>
-            </div>
-            <dl className="s-defs">
-              <div><dt>Nothing is hidden unless you ask.</dt><dd>Hiding the stock Windows taskbar and starting with Windows are both off until you switch them on.</dd></div>
-              <div><dt>Quit, and it comes back.</dt><dd>Quitting PrismTB shows the stock taskbar again on every monitor.</dd></div>
-              <div><dt>A crash repairs itself.</dt><dd>PrismTB records what it changed. The next time it starts, it undoes any leftover change first. If you never start it again, signing out or restarting Windows brings the taskbar back.</dd></div>
-              <div><dt>Local, with one exception.</dt><dd>Weather asks Open-Meteo using only the city text you type, and the partial text for suggestions. Nothing else leaves your PC. There are no accounts and no analytics.</dd></div>
-            </dl>
+          <div className="s-intro">
+            <h2>Safe to try. Easy to undo.</h2>
+            <p>Replacing part of Windows should never cost you your taskbar. This is exactly what PrismTB does.</p>
           </div>
+          <ol className="s-flow">
+            <li><h3>You switch it on</h3><p>Hiding the stock taskbar, and starting with Windows, are both off until you choose them.</p></li>
+            <li><h3>PrismTB takes over</h3><p>It hides the stock taskbar, and writes down every change it made.</p></li>
+            <li><h3>You quit</h3><p>The stock taskbar comes straight back on every monitor.</p></li>
+            <li><h3>Or it crashes</h3><p>The next launch undoes any leftover change first. If you never start it again, signing out or restarting Windows brings the taskbar back.</p></li>
+          </ol>
 
           <div className="s-two s-limits">
-            <div className="s-head"><h3 className="s-h3-big">The honest limits</h3></div>
-            <ul className="s-checks">
-              <li><Dash /><span><b>Windows 10 is what it is tested on.</b> Windows 11 has a different taskbar inside, so hiding the stock one and the ^ button are the parts most likely to differ. On Windows 11 the ^ hides itself.</span></li>
-              <li><Dash /><span><b>The installer is unsigned.</b> Windows will warn you about an unknown publisher. The Download section says what to click.</span></li>
-              <li><Dash /><span><b>It uses memory.</b> It is built with Electron: roughly 110 MB with one bar and 140 MB with two.</span></li>
-              <li><Dash /><span><b>It can't read your notifications.</b> The bell opens the Windows notification centre; PrismTB shows nothing from it itself.</span></li>
-            </ul>
+            <div className="s-head">
+              <h3 className="s-h3-big">Local, with one exception.</h3>
+              <p>Weather asks Open-Meteo using only the city text you type, plus the partial text for suggestions. Nothing else leaves your PC. No accounts, no analytics.</p>
+            </div>
+            <div>
+              <h3 className="s-h3-big s-limits-title">The honest limits</h3>
+              <ul className="s-checks">
+                <li><Dash /><span><b>Windows 10 is what it is tested on.</b> Windows 11 has a different taskbar inside, so hiding the stock one and the ^ button are most likely to differ. On Windows 11 the ^ hides itself.</span></li>
+                <li><Dash /><span><b>The installer is unsigned.</b> Windows will warn you about an unknown publisher. The Download section says what to click.</span></li>
+                <li><Dash /><span><b>It uses memory.</b> It is built with Electron: roughly 110 MB with one bar and 140 MB with two.</span></li>
+                <li><Dash /><span><b>It can't read your notifications.</b> The bell opens the Windows notification centre; PrismTB shows nothing from it itself.</span></li>
+              </ul>
+            </div>
           </div>
         </section>
 
         {/* ---------- download ---------- */}
         <section id="download" className="s-section s-download" data-look='{"style":"islands","theme":"dark","accent":"#7cc4ff"}'>
-          <div className="s-two">
-            <div className="s-head">
-              <h2>{published ? 'Get PrismTB.' : 'Get PrismTB soon.'}</h2>
-              <p>
-                {published
-                  ? `Version ${SITE.version} for Windows 10, 64-bit. Free.`
-                  : `Version ${SITE.version} is built and working. The first download is being published to GitHub Releases; until then you can read the source or build it yourself.`}
-              </p>
+          <div className="s-center">
+            <h2>{published ? 'Get PrismTB.' : 'Get PrismTB soon.'}</h2>
+            <p>
+              {published
+                ? `Version ${SITE.version} for Windows 10, 64-bit. Free.`
+                : `Version ${SITE.version} is built and working. The first download is being published to GitHub Releases; until then you can read the source or build it yourself.`}
+            </p>
+          </div>
+          <div className="s-dl">
+            <div className="s-dl-opt">
+              <h3>Installer</h3>
+              <p>For your user only, no admin needed. You choose the folder.</p>
+              <span className="s-mute">{SITE.installer.file} · {SITE.installer.size}</span>
+              {published
+                ? <a className="s-btn s-btn-primary" href={releaseUrl(SITE.installer.file)}><Down />Download installer</a>
+                : <span className="s-btn s-btn-off" aria-disabled="true">Not published yet</span>}
             </div>
-            <div className="s-dl">
-              <div className="s-dl-row">
-                <div><h3>Installer</h3><p>Installs for your user only, no admin needed. You choose the folder. <span className="s-mute">{SITE.installer.file} · {SITE.installer.size}</span></p></div>
-                {published
-                  ? <a className="s-btn s-btn-primary" href={releaseUrl(SITE.installer.file)}><Down />Download</a>
-                  : <span className="s-btn s-btn-off" aria-disabled="true">Not published yet</span>}
-              </div>
-              <div className="s-dl-row">
-                <div><h3>Portable</h3><p>One file you can run from anywhere, with nothing to install. <span className="s-mute">{SITE.portable.file} · {SITE.portable.size}</span></p></div>
-                {published
-                  ? <a className="s-btn s-btn-ghost" href={releaseUrl(SITE.portable.file)}><Down />Download</a>
-                  : <span className="s-btn s-btn-off" aria-disabled="true">Not published yet</span>}
-              </div>
-              <div className="s-dl-row s-dl-src">
-                <div><h3>Build it yourself</h3><p>Needs Node.js. From the repository folder:</p><pre><code>npm install{'\n'}npm run dev</code></pre></div>
-                <a className="s-btn s-btn-ghost" href={SITE.repo}><Github />Repository</a>
-              </div>
-              <p className="s-smart"><b>SmartScreen warning?</b> Choose <b>More info</b>, then <b>Run anyway</b>. That is expected for an unsigned app. You can read every line on GitHub first.</p>
+            <div className="s-dl-opt">
+              <h3>Portable</h3>
+              <p>One file you can run from anywhere. Nothing to install.</p>
+              <span className="s-mute">{SITE.portable.file} · {SITE.portable.size}</span>
+              {published
+                ? <a className="s-btn s-btn-ghost" href={releaseUrl(SITE.portable.file)}><Down />Download portable</a>
+                : <span className="s-btn s-btn-off" aria-disabled="true">Not published yet</span>}
+            </div>
+            <div className="s-dl-opt">
+              <h3>Build it yourself</h3>
+              <p>Needs Node.js. From the repository folder:</p>
+              <pre><code>npm install{'\n'}npm run dev</code></pre>
+              <a className="s-btn s-btn-ghost" href={SITE.repo}><Github />Repository</a>
             </div>
           </div>
+          <p className="s-smart"><b>SmartScreen warning?</b> Choose <b>More info</b>, then <b>Run anyway</b>. That is expected for an unsigned app, and you can read every line on GitHub first.</p>
         </section>
 
         {/* ---------- faq ---------- */}
-        <section id="faq" className="s-section" data-look='{"style":"islands","theme":"dark","accent":"#7cc4ff"}'>
-          <div className="s-two">
-            <div className="s-head"><h2>Questions.</h2></div>
-            <div className="s-faq">
-              <details><summary>How do I uninstall it?</summary><p>If you used the installer, open Windows Settings, Apps, find PrismTB and choose Uninstall. If you used the portable file, quit PrismTB and delete the file. Your settings stay in a folder called prismtb inside %APPDATA% until you delete that folder yourself.</p></details>
-              <details><summary>Does it use much CPU?</summary><p>In testing it sat near zero when idle. The work it does is small: it checks your open windows and the CPU and RAM numbers every 2 seconds and the playing track every 8.</p></details>
-              <details><summary>Where do I report a bug or ask for something?</summary><p>On GitHub, under Issues. Please say which Windows version you use and how many monitors, because most problems with a taskbar depend on those two things.</p></details>
-            </div>
+        <section id="faq" className="s-section">
+          <div className="s-center"><h2>Questions.</h2></div>
+          <div className="s-faq">
+            <details><summary>How do I uninstall it?</summary><p>If you used the installer, open Windows Settings, Apps, find PrismTB and choose Uninstall. If you used the portable file, quit PrismTB and delete the file. Your settings stay in a folder called prismtb inside %APPDATA% until you delete that folder yourself.</p></details>
+            <details><summary>Does it use much CPU?</summary><p>In testing it sat near zero when idle. The work it does is small: it checks your open windows and the CPU and RAM numbers every 2 seconds and the playing track every 8.</p></details>
+            <details><summary>Where do I report a bug or ask for something?</summary><p>On GitHub, under Issues. Please say which Windows version you use and how many monitors, because most problems with a taskbar depend on those two things.</p></details>
           </div>
         </section>
       </main>
@@ -352,12 +358,12 @@ export default function Site() {
           </nav>
         </div>
         <p>Made by {SITE.author}. Free, with the source on GitHub.</p>
-        <p className="s-mute">The bar on this page is the real PrismTB interface running on sample data: the weather, system numbers, music and open windows are made up.</p>
+        <p className="s-mute">Every bar on this page is the real PrismTB interface running on sample data: the weather, system numbers, music, windows and desktops are made up.</p>
       </footer>
 
-      {/* The live bar. It is the real app UI, fixed to the bottom of the viewport. */}
+      {/* The main live bar. It is the real app UI, fixed to the bottom of the viewport. */}
       <div className="bar-host" style={{ zoom: look.uiScale }}>
-        <App embedded settings={look} onSettings={change} demo={demo} />
+        <App embedded settings={look} onSettings={change} demo={demo} demoHover={wide ? { id: 'browser', delay: 2800, duration: 6500 } : undefined} />
       </div>
       {hint && atTop && <p className="s-hint" aria-hidden="true">This bar is real. Hover the icons, open Start, switch looks.</p>}
     </div>

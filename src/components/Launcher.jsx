@@ -45,9 +45,9 @@ function tryMath(q) {
   } catch { return null }
 }
 
-export default function Launcher({ mode, onClose, onPin, embedded = false }) {
+export default function Launcher({ mode, onClose, onPin, embedded = false, initialQuery = '' }) {
   const [apps, setApps] = useState([])
-  const [q, setQ] = useState('')
+  const [q, setQ] = useState(initialQuery)
   const [sel, setSel] = useState(0)
   const [confirm, setConfirm] = useState(null)
   const [ctx, setCtx] = useState(null) // right-click menu: { x, y, app }

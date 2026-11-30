@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SYS, APPS, buildDock, defaultPins, customPinId, exeName } from './data.js'
 import { useIntro, useEscape } from './motion.js'
 import { applyLook } from './theme.js'
@@ -12,7 +12,11 @@ import { QuickPanel, CalendarPanel } from './components/TrayPanels.jsx'
 
 // Embedded mode (the website): settings are owned by the host page, and demo data stands in for the live system.
 //   settings / onSettings: controlled look. demo: { stats, np, weather }.
-export default function App({ embedded = false, settings: extSettings, onSettings, demo } = {}) {
+//   scoped: this bar owns its look (variables on its own wrapper) so several bars can sit on one page.
+//   intro: play the rise-in animation. forcePanel / forceHover / forceMenu: hold a panel, a hover preview or a
+//   right-click menu open (demos). demoHover: { id, delay, duration } shows a hover preview by itself once.
+export default function App({ embedded = false, settings: extSettings, onSettings, demo, scoped = false, intro = true, forcePanel, forceHover, forceMenu, forceQuery, demoHover } = {}) {
+  const rootRef = useRef(null)
   const [ownSettings, ownUpdate] = useSettings()
   const settings = extSettings ?? ownSettings
   const update = extSettings ? onSettings : ownUpdate
@@ -23,9 +27,10 @@ export default function App({ embedded = false, settings: extSettings, onSetting
   const liveWeather = useWeather(settings.showWeather ? settings.city : '', settings.cityLat, settings.cityLon)
   const weather = demo?.weather ?? liveWeather
   const [demoActive, setDemoActive] = useState(null) // embedded: clicking an app lights it up
-  const [panel, setPanel] = useState(null) // 'settings' | 'start' | 'search' | 'quick' | 'calendar' | null
+  const [panel, setPanel] = useState(forcePanel ?? null) // 'settings' | 'start' | 'search' | 'quick' | 'calendar' | null
+  useEffect(() => { if (forcePanel !== undefined) setPanel(forcePanel) }, [forcePanel])
   const closePanel = useCallback(() => setPanel(null), [])
-  useIntro()
+  useIntro(intro)
   useEscape(closePanel)
   const toggle = (name) => setPanel((p) => (p === name ? null : name))
   const { tray, setVolume, setMute } = useTray(panel)
@@ -33,8 +38,8 @@ export default function App({ embedded = false, settings: extSettings, onSetting
   // Click outside (window loses focus) closes any open panel.
   useEffect(() => (panel ? window.prism?.onBlur(closePanel) : undefined), [panel, closePanel])
 
-  useEffect(() => {
-    applyLook(settings, { zoom: !embedded })
+  useLayoutEffect(() => {
+    applyLook(settings, { zoom: !embedded, target: scoped ? rootRef.current : undefined })
     if (!window.prism && !embedded) document.body.classList.add('web')
   }, [settings.theme, settings.accent, settings.style, settings.opacity, settings.blur, settings.uiScale, settings.reduceMotion])
 
@@ -48,13 +53,24 @@ export default function App({ embedded = false, settings: extSettings, onSetting
 
   // Embedded: the host page can open a panel ('start', 'quick'...) and a click elsewhere closes it.
   useEffect(() => {
-    if (!embedded) return
+    if (!embedded || scoped) return
     const open = (e) => setPanel(e.detail || null)
     const away = (e) => { if (!e.target.closest('.panel, .island, [data-keep-panel]')) setPanel(null) }
     window.addEventListener('prismtb:panel', open)
     document.addEventListener('mousedown', away)
     return () => { window.removeEventListener('prismtb:panel', open); document.removeEventListener('mousedown', away) }
-  }, [embedded])
+  }, [embedded, scoped])
+
+  // The page's main bar shows its own hover preview once, a few seconds after load, until the visitor goes near it.
+  const [autoHover, setAutoHover] = useState(null)
+  useEffect(() => {
+    if (!demoHover) return
+    const on = setTimeout(() => setAutoHover(demoHover.id), demoHover.delay)
+    const off = setTimeout(() => setAutoHover(null), demoHover.delay + demoHover.duration)
+    const stop = (e) => { if (e.target.closest && e.target.closest('.island')) { clearTimeout(on); clearTimeout(off); setAutoHover(null) } }
+    document.addEventListener('pointerover', stop)
+    return () => { clearTimeout(on); clearTimeout(off); document.removeEventListener('pointerover', stop) }
+  }, [])
 
   const pins = useMemo(() => (Array.isArray(settings.pins) ? settings.pins : defaultPins()), [settings.pins])
   const activeId = embedded && demoActive != null ? demoActive : wins.activeId
@@ -106,17 +122,18 @@ export default function App({ embedded = false, settings: extSettings, onSetting
     else window.prism?.launch(item.id)
   }
 
-  return (
+  const content = (
     <>
       <div className="strip" />
       <LeftIsland stats={stats} np={np} weather={weather} hasCity={!!settings.city} onSetup={() => setPanel('settings')} show={settings} />
-      <Dock sys={SYS} dock={dock} onApp={onApp} onSys={onSys} onPin={onPin} onUnpin={onUnpin} onMove={onMove} />
+      <Dock sys={SYS} dock={dock} onApp={onApp} onSys={onSys} onPin={onPin} onUnpin={onUnpin} onMove={onMove} hoverId={forceHover ?? autoHover} menuId={forceMenu ?? null} />
       <RightIsland tray={tray} panel={panel} onPanel={toggle} onSettings={() => toggle('settings')} />
       {panel === 'settings' && <SettingsPanel embedded={embedded} settings={settings} update={update} onClose={closePanel} onResetDock={() => { update({ pins: null }); say('Dock reset to defaults') }} />}
       {panel === 'quick' && <QuickPanel tray={tray} setVolume={setVolume} setMute={setMute} />}
       {panel === 'calendar' && <CalendarPanel />}
-      {(panel === 'start' || panel === 'search') && <Launcher key={panel} embedded={embedded} mode={panel} onClose={closePanel} onPin={onPinApp} />}
+      {(panel === 'start' || panel === 'search') && <Launcher key={panel} embedded={embedded} mode={panel} onClose={closePanel} onPin={onPinApp} initialQuery={forceQuery || ''} />}
       {toast && <div className="toast panel" role="status">{toast}</div>}
     </>
   )
+  return scoped ? <div ref={rootRef} className="bar-scope">{content}</div> : content
 }

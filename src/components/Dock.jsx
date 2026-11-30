@@ -47,7 +47,7 @@ function SlotMenu({ item, index, count, onPin, onUnpin, onMove, close }) {
   )
 }
 
-function Slot({ item, sys, onClick, menu }) {
+function Slot({ item, sys, onClick, menu, forced }) {
   const neutral = !sys && (item.extra || item.custom)
   const icon = useExeIcon(neutral ? item.iconPath : null)
   const [thumbs, setThumbs] = useState({})
@@ -56,7 +56,7 @@ function Slot({ item, sys, onClick, menu }) {
     window.prism.getThumbs(item.windows.slice(0, 4).map((w) => w.id)).then(setThumbs)
   }
   const open = menu && menu.openId === item.id
-  const cls = 'slot' + (item.running ? ' open' : '') + (item.active ? ' active' : '') + (open ? ' menu-open' : '')
+  const cls = 'slot' + (item.running ? ' open' : '') + (item.active ? ' active' : '') + (open ? ' menu-open' : '') + (forced ? ' force-hover' : '')
   const style = sys ? undefined : { '--g1': item.g1, '--g2': item.g2 }
   return (
     <div className={cls} onMouseEnter={loadThumbs}>
@@ -86,8 +86,10 @@ function Slot({ item, sys, onClick, menu }) {
   )
 }
 
-export default function Dock({ sys, dock, onApp, onSys, onPin, onUnpin, onMove }) {
-  const [openId, setOpenId] = useState(null)
+// hoverId / menuId: a demo can hold a hover preview or a right-click menu open on an app (by id).
+export default function Dock({ sys, dock, onApp, onSys, onPin, onUnpin, onMove, hoverId = null, menuId = null }) {
+  const [openId, setOpenId] = useState(menuId)
+  useEffect(() => { setOpenId(menuId) }, [menuId])
 
   // The menu closes on any click outside it, on Escape, or when the bar loses focus.
   useEffect(() => {
@@ -108,7 +110,7 @@ export default function Dock({ sys, dock, onApp, onSys, onPin, onUnpin, onMove }
       </div>
       <span className="sep" />
       <div className="group" data-group="pinned">
-        {dock.pinned.map((a, i) => <Slot key={a.id} item={a} onClick={() => onApp(a)} menu={menuFor(i, dock.pinned.length)} />)}
+        {dock.pinned.map((a, i) => <Slot key={a.id} item={a} forced={hoverId === a.id} onClick={() => onApp(a)} menu={menuFor(i, dock.pinned.length)} />)}
       </div>
       {dock.extras.length > 0 && <span className="sep" />}
       {dock.extras.length > 0 && (

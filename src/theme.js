@@ -14,12 +14,13 @@ export function applyLook(s, opts = {}) {
   const k = (Number(s.opacity) || 0) / 70
   const al = t.a.map((a) => Math.max(0, Math.min(1, a * k)).toFixed(3))
   const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`
-  const root = document.documentElement
+  // opts.target: scope the look to one element (several bars on one page); default is the whole page
+  const root = opts.target || document.documentElement
   root.dataset.theme = s.theme
   root.dataset.style = s.style || 'islands'
   root.dataset.reduceMotion = String(!!s.reduceMotion)
   root.style.setProperty('--accent', s.accent)
   root.style.setProperty('--glass', `linear-gradient(180deg, ${rgba(t.top, al[0])}, ${rgba(t.bottom, al[1])})`)
   root.style.setProperty('--blur', `${Math.max(0, Number(s.blur) || 0)}px`)
-  if (opts.zoom !== false) root.style.zoom = String(Number(s.uiScale) || 1)
+  if (opts.zoom !== false && !opts.target) root.style.zoom = String(Number(s.uiScale) || 1)
 }

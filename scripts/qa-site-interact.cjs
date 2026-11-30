@@ -27,11 +27,37 @@ app.whenReady().then(async () => {
   await test('bar shows demo weather, CPU/RAM and music', async () => js(`(() => { const t = document.querySelector('.bar-host').innerText; return t.includes('26°C') && /CPU \\d+%/.test(t) && t.includes('Glass Hours') })()`))
   await test('hero: honest primary action points at the repo while no release exists', async () => js(`document.querySelector('.s-btn-primary').href.startsWith('https://github.com/DeghneG/PrismTB')`))
   await test('hero: claims match the facts (no "open source" claim without a license)', async () => !(await js(`document.body.innerText.toLowerCase().includes('open source')`)))
-  await test('hint is shown at the top of the page', async () => js(`!!document.querySelector('.s-hint')`))
+  await test('hint is shown at the top of the page', async () => { const v = await js(`JSON.stringify({ hint: !!document.querySelector('.s-hint'), y: scrollY, ih: innerHeight })`); console.log('   hint state:', v); return JSON.parse(v).hint })
 
-  await test('rail: Clear switches the live bar style', async () => { await clickText('.s-rail button', 'Clear'); await wait(250); return (await html('style')) === 'clear' })
-  await test('rail: Retro switches theme + amber accent', async () => { await clickText('.s-rail button', 'Retro'); await wait(250); return (await html('theme')) === 'retro' && (await js(`getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()`)) === '#ffb454' })
-  await test('rail: Islands restores dark islands', async () => { await clickText('.s-rail button', 'Islands'); await wait(250); return (await html('style')) === 'islands' && (await html('theme')) === 'dark' })
+
+  // ---- hero: "Try a look" on the live bar ----
+  await test('hero: Try a look Clear switches the live bar style', async () => { await clickText('.s-try-looks button', 'Clear'); await wait(250); return (await html('style')) === 'clear' })
+  await test('hero: Try a look Retro switches theme + amber accent', async () => { await clickText('.s-try-looks button', 'Retro'); await wait(250); return (await html('theme')) === 'retro' && (await js(`getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()`)) === '#ffb454' })
+  await test('hero: Try a look Islands restores dark islands', async () => { await clickText('.s-try-looks button', 'Islands'); await wait(250); return (await html('style')) === 'islands' && (await html('theme')) === 'dark' })
+  await test('hero: a sample desktop sits behind the headline', async () => js(`document.querySelectorAll('.s-hero-desk .s-fwin').length === 3`))
+
+  // ---- "A real taskbar": the tabbed sample desktop ----
+  await scrollTo('taskbar')
+  const stageOf = (sel) => js(`(() => { const s = document.querySelector('${sel} .s-stage'); return !!s })()`)
+  const inStage = (cls) => js(`!!document.querySelector('#taskbar .s-stage .${cls}')`)
+  const tab = async (name) => { await clickText('#taskbar [role=tab]', name); await wait(700) }
+  await test('theatre: there are four tabs and the first is selected', async () => (await js(`document.querySelectorAll('#taskbar [role=tab]').length`)) === 4 && (await js(`document.querySelector('#taskbar [role=tab]').getAttribute('aria-selected')`)) === 'true')
+  await test('theatre: the sample desktop hosts its own working bar', async () => js(`!!document.querySelector('#taskbar .s-stage .dock') && document.querySelectorAll('#taskbar .s-stage .dock [data-group=pinned] .tb-btn').length === 7`))
+  await test('theatre: Hover tab holds a window preview open', async () => { await tab('Hover for a live preview'); return js(`(() => { const p = document.querySelector('#taskbar .s-stage .slot.force-hover .preview'); return !!p && getComputedStyle(p).opacity === '1' })()`) })
+  await test('theatre: Pin tab holds the right-click menu open', async () => { await tab('Pin what you like'); return (await inStage('ctx')) && (await js(`document.querySelector('#taskbar .s-stage .ctx').innerText.includes('Unpin from dock')`)) })
+  await test('theatre: Start tab shows the real Start menu', async () => { await tab('Its own Start menu'); return inStage('launcher.start') })
+  await test('theatre: Search tab shows a worked sum', async () => { await tab('Search that does sums'); return js(`document.querySelector('#taskbar .s-stage .results').innerText.includes('= 84')`) })
+  await test('theatre: the stage bar is independent of the page bar (own look, own panels)', async () => {
+    await tab('Its own Start menu')
+    return js(`!document.querySelector('.bar-host .launcher') && !!document.querySelector('#taskbar .s-stage .launcher')`)
+  })
+  await test('theatre: tabs sit above the desktop', async () => js(`document.querySelector('#taskbar .s-tabs').getBoundingClientRect().bottom <= document.querySelector('#taskbar .s-stage').getBoundingClientRect().top + 1`))
+  await test('theatre: stage keeps the same proportions as a real screen', async () => js(`(() => { const r = document.querySelector('#taskbar .s-stage-box').getBoundingClientRect(); return Math.abs(r.width / r.height - 1280 / 680) < 0.03 })()`))
+
+  // ---- glance ----
+  await scrollTo('glance')
+  await test('glance: the side islands and both panels are shown together', async () => js(`!!document.querySelector('#glance .s-collage .island.left') && !!document.querySelector('#glance .s-collage .island.right') && !!document.querySelector('#glance .s-collage .quick') && !!document.querySelector('#glance .s-collage .calendar')`))
+  await test('glance: the volume slider moves', async () => { await js(`(() => { const i = document.querySelector('#glance .quick input[type=range]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '25'); i.dispatchEvent(new Event('input', { bubbles: true })) })()`); await wait(200); return (await js(`document.querySelector('#glance .quick .qv').innerText`)).includes('25') })
 
   await scrollTo('looks')
   await test('controls: Style Bar shows the translucent strip', async () => { await clickText('#looks .s-seg button', 'Bar'); await wait(250); return (await html('style')) === 'bar' && (await js(`getComputedStyle(document.querySelector('.bar-host .strip')).display`)) === 'block' })
@@ -47,16 +73,15 @@ app.whenReady().then(async () => {
   await clickText('#looks .s-control:last-of-type .s-seg button', 'Off')
   await clickText('#looks .s-seg button', 'Normal')
 
+  await test('looks: the controls restyle the sample desktop bar too (not just the page bar)', async () => { await clickText('#looks .s-seg button', 'Clear'); await wait(250); return js(`getComputedStyle(document.querySelector('#looks .s-stage .dock')).backgroundImage === 'none'`) })
+  await test('looks: the stage bar and the main bar wear the same look', async () => (await html('style')) === 'clear')
+  await clickText('#looks .s-seg button', 'Islands')
+
   await test('once the visitor drives the bar, scrolling no longer re-skins it', async () => { await clickText('#looks .s-seg button', 'Islands'); await clickText('#looks .s-seg button', 'Dark'); await scrollTo('safe'); return (await html('theme')) === 'dark' })
 
-  await test('Try buttons open the real Start menu / Search / quick settings / calendar', async () => {
-    await scrollTo('taskbar')
-    await clickText('#taskbar .s-try', 'Open Start'); await wait(500); const a = await panelOpen('launcher.start')
-    await clickText('#taskbar .s-try', 'Open Search'); await wait(500); const b = await panelOpen('launcher.search')
-    await scrollTo('glance')
-    await clickText('#glance .s-try', 'Open quick settings'); await wait(500); const c = await panelOpen('quick')
-    await clickText('#glance .s-try', 'Open the calendar'); await wait(500); const d = await panelOpen('calendar')
-    return a && b && c && d
+  await test('main bar: Start, Search, quick settings and the calendar all open from the real bar', async () => {
+    const open = async (label, sel) => { await js(`document.querySelector('.bar-host [aria-label="${label}"]').click()`); await wait(500); const ok = await js(`!!document.querySelector('.bar-host ${sel}')`); await js(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`); await wait(250); return ok }
+    return (await open('Start', '.launcher.start')) && (await open('Search', '.launcher.search')) && (await open('Network, volume and battery', '.quick')) && (await open('Date and time', '.calendar'))
   })
   await test('demo Start menu has no power buttons', async () => { await js(`window.dispatchEvent(new CustomEvent('prismtb:panel', { detail: 'start' }))`); await wait(500); return !(await js(`!!document.querySelector('.bar-host .power')`)) })
   await test('clicking outside closes an open bar panel', async () => { await js(`document.querySelector('main').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))`); await wait(300); return !(await js(`!!document.querySelector('.bar-host .launcher')`)) })
@@ -73,8 +98,15 @@ app.whenReady().then(async () => {
   await test('download: buttons are honest while no release is published', async () => js(`[...document.querySelectorAll('#download .s-btn-off')].length === 2 && !!document.querySelector('#download pre code')`))
   await test('every internal link target exists', async () => js(`[...document.querySelectorAll('a[href^="#"]')].every(a => a.getAttribute('href') === '#' || document.querySelector(a.getAttribute('href')))`))
   await test('limits use neutral markers, not checkmarks', async () => js(`document.querySelectorAll('#safe .s-checks svg path[d^="M5 12.5"]').length === 0 && document.querySelectorAll('#safe .s-checks li').length === 4`))
-  await test('monitors diagram shows reserved strip + real tile colours', async () => js(`document.querySelectorAll('.s-screen .s-reserve').length === 2 && document.querySelectorAll('.s-screen .s-minibar i').length === 14`))
-  await test('monitors: the caption clears both screens and neither screen covers the other', async () => js(`(() => { const [a, b] = [...document.querySelectorAll('.s-screen')].map(e => e.getBoundingClientRect()); const cap = document.querySelector('.s-monitors figcaption').getBoundingClientRect(); return cap.top >= Math.max(a.bottom, b.bottom) && a.right <= b.left })()`))
+  await scrollTo('monitors')
+  await test('monitors: two sample screens, each with its own bar and a reserved-strip line', async () => js(`document.querySelectorAll('#monitors .s-stage').length === 2 && document.querySelectorAll('#monitors .s-stage .dock').length === 2 && document.querySelectorAll('#monitors .s-reserve-line').length === 2`))
+  await test('monitors: the caption clears both screens and the screens do not overlap', async () => js(`(() => { const [a, b] = [...document.querySelectorAll('#monitors .s-stage')].map(e => e.getBoundingClientRect()); const cap = document.querySelector('#monitors .s-caption').getBoundingClientRect(); return cap.top >= Math.max(a.bottom, b.bottom) && a.right <= b.left })()`))
+  await test('monitors: both screens wear the Clear look with the green accent the section asks for', async () => js(`[...document.querySelectorAll('#monitors .bar-scope')].every(s => s.dataset.style === 'clear' && getComputedStyle(s).getPropertyValue('--accent').trim() === '#9be564')`))
+
+  // ---- safe ----
+  await scrollTo('safe')
+  await test('safe: the undo story is four ordered steps', async () => js(`document.querySelectorAll('#safe .s-flow li').length === 4 && [...document.querySelectorAll('#safe .s-flow h3')].map(h => h.textContent).join('|') === 'You switch it on|PrismTB takes over|You quit|Or it crashes'`))
+
   await test('share image tags are present', async () => js(`!!document.querySelector('meta[property="og:image"]') && document.querySelector('meta[name="twitter:card"]').content === 'summary_large_image'`))
   await test('skip link and landmarks exist', async () => js(`!!document.querySelector('.s-skip') && !!document.querySelector('main#main') && !!document.querySelector('header') && !!document.querySelector('footer')`))
   await test('all images/icons are decorative or labelled (no unlabeled buttons)', async () => js(`[...document.querySelectorAll('button')].every(b => (b.textContent || '').trim() || b.getAttribute('aria-label'))`))
@@ -83,8 +115,8 @@ app.whenReady().then(async () => {
   win.setContentSize(390, 800); await load()
   await test('phone: no horizontal scrolling', async () => js(`document.scrollingElement.scrollWidth <= window.innerWidth + 1`))
   await test('phone: bar is dock-only (no side islands, no system icons)', async () => js(`getComputedStyle(document.querySelector('.bar-host .right')).display === 'none' && getComputedStyle(document.querySelector('.bar-host .left')).display === 'none' && getComputedStyle(document.querySelector('.bar-host .dock > .group')).display === 'none'`))
-  await test('phone: the style rail is fully visible above the dock in the first viewport', async () => js(`(() => { const r = [...document.querySelectorAll('.s-rail button')].pop().getBoundingClientRect(); const d = document.querySelector('.bar-host .dock').getBoundingClientRect(); return r.bottom <= d.top - 4 })()`))
-  await test('phone: the four looks sit on one row', async () => js(`(() => { const t = [...document.querySelectorAll('.s-rail button')].map(b => Math.round(b.getBoundingClientRect().top)); return Math.max(...t) - Math.min(...t) <= 8 })()`))
+  await test('phone: the Try a look buttons sit fully above the dock in the first viewport', async () => js(`(() => { const r = document.querySelector('.s-try-looks').getBoundingClientRect(); const d = document.querySelector('.bar-host .dock').getBoundingClientRect(); return r.bottom <= d.top - 4 })()`))
+  await test('phone: the sample desktop behind the hero is hidden', async () => js(`getComputedStyle(document.querySelector('.s-hero-desk')).display === 'none'`))
   await test('phone: explanatory note is visible', async () => js(`getComputedStyle(document.querySelector('.s-phone-note')).display !== 'none'`))
   win.setContentSize(1024, 760); await load()
   await test('tablet: right island hidden so it cannot overlap the dock', async () => js(`getComputedStyle(document.querySelector('.bar-host .right')).display === 'none'`))

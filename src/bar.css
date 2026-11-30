@@ -233,3 +233,9 @@ input { caret-color: var(--accent); }
   transition: none !important; animation: none !important; scroll-behavior: auto !important;
 }
 [data-reduce-motion="true"] .eq i { height: 10px; }
+
+/* A demo can hold an app's hover state open (website). */
+.slot.force-hover .tb-btn { transform: translateY(-6px) scale(1.18); }
+.slot.force-hover .tip { opacity: 0; }
+.slot.force-hover .preview { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; transition-delay: 0s; }
+.bar-scope { position: absolute; inset: 0; transform: translateZ(0); }

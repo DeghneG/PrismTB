@@ -10,9 +10,9 @@ const reduced = () => {
 }
 
 // One authored moment: islands rise in, then the dock slots settle in a quick wave.
-export function useIntro() {
+export function useIntro(enabled = true) {
   useLayoutEffect(() => {
-    if (reduced()) return
+    if (!enabled || reduced()) return
     const ctx = gsap.context(() => {
       gsap.timeline({ defaults: { ease: 'expo.out' } })
         .from('.island', { y: 36, autoAlpha: 0, duration: 0.8, stagger: 0.09 })
