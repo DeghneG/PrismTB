@@ -101,13 +101,11 @@ App tile (gradient + gloss + depth):
 .tile.active { box-shadow: inherit, 0 0 22px -3px var(--g2); }
 ```
 
-Hover magnification with neighbor lift (put the hover on the slot, not the button, so tooltips don't scale):
+Hover magnification of the hovered icon only (no neighbor lift; changed from the original reference at the owner's request). Put the hover on the slot, not the button, so tooltips don't scale:
 
 ```css
 .tb-btn { transition: transform .24s cubic-bezier(.3,1.7,.5,1); }
 .slot:hover .tb-btn { transform: translateY(-6px) scale(1.18); }
-.slot:hover + .slot .tb-btn,
-.slot:has(+ .slot:hover) .tb-btn { transform: translateY(-3px) scale(1.09); }
 .slot:active .tb-btn { transform: translateY(-2px) scale(.96); }
 ```
 

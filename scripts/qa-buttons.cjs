@@ -217,6 +217,8 @@ app.whenReady().then(async () => {
     return (await pinnedLabels()).filter((l) => l === 'Calculator').length === 1 && (await js(`document.querySelector('.toast')?.textContent.includes('already')`))
   })
 
+  await test('hover: only the hovered icon pops (no neighbor lift, no sticky focus pop)', async () => js(`(() => { const rules = [...document.styleSheets].flatMap(s => [...s.cssRules]).map(r => r.cssText).join(' '); return !rules.includes('+ .slot') && !rules.includes('+ .slot:hover') && !rules.includes('focus-within .tb-btn') })()`))
+
   const fails = results.filter(([, r]) => r !== 'PASS')
   console.log('\n' + results.map(([n, r]) => `${r === 'PASS' ? 'PASS' : 'FAIL'}  ${n}${r === 'PASS' ? '' : '  -> ' + r}`).join('\n'))
   console.log(`\n${results.length - fails.length}/${results.length} passed; console errors: ${errors.length}`)

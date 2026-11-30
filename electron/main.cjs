@@ -1,4 +1,4 @@
-const { app, BrowserWindow, screen, ipcMain, shell, desktopCapturer } = require('electron')
+const { app, BrowserWindow, screen, ipcMain, shell, desktopCapturer, nativeImage } = require('electron')
 const appbar = require('./appbar.cjs')
 const taskbar = require('./taskbar.cjs')
 const tray = require('./tray.cjs')
@@ -169,6 +169,86 @@ function createWindow() {
   else win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'))
 }
 
+// ---------- app icons ----------
+// getFileIcon on a .lnk often returns the generic "shortcut" picture. Prefer the shortcut's own .ico, then the
+// icon of the program it launches, and only fall back to the shortcut file itself.
+const expandEnv = (p) => (p || '').replace(/%([^%]+)%/g, (_, k) => process.env[k] || process.env[k.toUpperCase()] || '%' + k + '%')
+const iconCache = new Map()
+
+// Windows' blank placeholder for programs with no embedded icon (what getFileIcon returns for them).
+let genericExeUrl = null
+async function isGenericExeIcon(img) {
+  if (!genericExeUrl) {
+    try { genericExeUrl = (await app.getFileIcon(path.join(os.tmpdir(), '__prismtb_none__.exe'), { size: 'large' })).toDataURL() } catch { genericExeUrl = '' }
+  }
+  return !!genericExeUrl && img.toDataURL() === genericExeUrl
+}
+
+// Apps like VS Code forks and Chrome ship "<name>.VisualElementsManifest.xml" next to the exe, naming the logo
+// Windows uses for the app's tile. Use that logo when the exe itself has no icon.
+function manifestLogo(exe) {
+  try {
+    const dir = path.dirname(exe)
+    const xml = fs.readFileSync(path.join(dir, path.basename(exe, path.extname(exe)) + '.VisualElementsManifest.xml'), 'utf8')
+    for (const attr of ['Square44x44Logo', 'Square70x70Logo', 'Square150x150Logo']) {
+      const hit = new RegExp(attr + '\\s*=\\s*["\']([^"\']+)["\']', 'i').exec(xml)
+      if (!hit) continue
+      const file = path.join(dir, hit[1].replace(/\\/g, path.sep))
+      if (fs.existsSync(file)) return file
+    }
+  } catch {}
+  return null
+}
+
+async function resolveIcon(p) {
+  if (iconCache.has(p)) return iconCache.get(p)
+  const sources = [] // tried in order; { ico } is read as an image, { exe } may be a generic placeholder
+  let target = null
+  if (p.toLowerCase().endsWith('.lnk')) {
+    let info = null
+    try { info = shell.readShortcutLink(p) } catch {}
+    const own = expandEnv(info && info.icon)
+    if (own && fs.existsSync(own)) {
+      if (/\.ico$/i.test(own)) sources.push({ ico: own })
+      else if (/\.exe$/i.test(own)) sources.push({ exe: own })
+    }
+    target = expandEnv(info && info.target)
+    if (target && fs.existsSync(target)) sources.push({ exe: target })
+  } else {
+    target = p
+    sources.push({ exe: p })
+  }
+  const logo = target && /\.exe$/i.test(target) ? manifestLogo(target) : null
+  const generic = [] // placeholder icons, kept only as a last resort
+  const done = (img) => { const url = img.toDataURL(); iconCache.set(p, url); return url }
+  for (const s of sources) {
+    try {
+      if (s.ico) {
+        const img = nativeImage.createFromPath(s.ico).resize({ width: 32, height: 32, quality: 'best' })
+        if (!img.isEmpty()) return done(img)
+      } else {
+        const img = await app.getFileIcon(s.exe, { size: 'large' })
+        if (img.isEmpty()) continue
+        if (!/\.exe$/i.test(s.exe) || !(await isGenericExeIcon(img))) return done(img)
+        generic.push(img)
+      }
+    } catch {}
+    if (logo && generic.length) break // the exe is icon-less: go straight to its tile logo
+  }
+  if (logo) {
+    try {
+      const img = nativeImage.createFromPath(logo)
+      if (!img.isEmpty()) return done(img.resize({ width: 32, height: 32, quality: 'best' }))
+    } catch {}
+  }
+  if (generic.length) return done(generic[0])
+  try { // last resort: the shortcut file itself
+    const img = await app.getFileIcon(p, { size: 'large' })
+    if (!img.isEmpty()) return done(img)
+  } catch {}
+  return null
+}
+
 // ---------- installed apps (Start Menu shortcuts) ----------
 const knownApps = new Set()
 let appsCache = null
@@ -284,16 +364,10 @@ app.whenReady().then(() => {
 
   // ----- Start menu / search -----
   ipcMain.handle('apps:list', () => scanApps())
-  const exeIconCache = new Map()
   ipcMain.handle('exe:icon', async (_e, p) => {
     const pinned = new Set((settings.pins || []).flatMap((e) => [e.exe, e.lnk].filter(Boolean)))
     if (!knownExes.has(p) && !pinned.has(p) && !knownApps.has(p)) return null
-    if (exeIconCache.has(p)) return exeIconCache.get(p)
-    try {
-      const url = (await app.getFileIcon(p, { size: 'large' })).toDataURL()
-      exeIconCache.set(p, url)
-      return url
-    } catch { return null }
+    return resolveIcon(p)
   })
   // Pinned (non-built-in) apps: launch only entries that are in the saved pinned list.
   ipcMain.on('pin:launch', (_e, id) => {
@@ -308,7 +382,7 @@ app.whenReady().then(() => {
   })
   ipcMain.handle('apps:icon', async (_e, p) => {
     if (!knownApps.has(p)) return null
-    try { return (await app.getFileIcon(p, { size: 'normal' })).toDataURL() } catch { return null }
+    return resolveIcon(p)
   })
   ipcMain.on('apps:open', (_e, p) => { if (knownApps.has(p)) shell.openPath(p) })
   ipcMain.on('web-search', (_e, q) => {
