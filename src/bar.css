@@ -239,3 +239,17 @@ input { caret-color: var(--accent); }
 .slot.force-hover .tip { opacity: 0; }
 .slot.force-hover .preview { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; transition-delay: 0s; }
 .bar-scope { position: absolute; inset: 0; transform: translateZ(0); }
+
+/* ---------- hover card actions ---------- */
+/* An invisible bridge from the card down to the icon, so the pointer can travel onto the card without losing hover. */
+.preview::after { content: ""; position: absolute; left: -8px; right: -8px; top: 100%; height: 46px; }
+.pv-row { position: relative; }
+.pv-main { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 8px; }
+.pv-main:hover .pv-thumb, .pv-main:focus-visible .pv-thumb { box-shadow: 0 0 0 2px var(--accent); }
+.pv-main:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.pv-thumb { display: block; }
+.pv-title { display: block; }
+.pv-x { position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; display: grid; place-items: center; border: 0; border-radius: 7px; background: rgba(12, 14, 24, .78); color: #fff; cursor: pointer; opacity: 0; transition: opacity .12s, background-color .12s; }
+.pv-row:hover .pv-x, .pv-x:focus-visible { opacity: 1; }
+.pv-x:hover { background: #e5484d; }
+.pv-x:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

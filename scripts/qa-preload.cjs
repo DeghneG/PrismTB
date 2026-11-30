@@ -12,7 +12,7 @@ contextBridge.exposeInMainWorld('prism', {
   setSettings: (p) => { calls.push(['setSettings', p]); settings = { ...settings, ...p }; return Promise.resolve(settings) },
   searchCities: (q) => { calls.push(['searchCities', q]); const all = [{ name: 'Manila', region: 'Metro Manila', country: 'Philippines', lat: 14.6, lon: 121 }, { name: 'Manchester', region: 'England', country: 'United Kingdom', lat: 53.5, lon: -2.2 }, { name: 'Mandaluyong', region: 'Metro Manila', country: 'Philippines', lat: 14.58, lon: 121.03 }]; return Promise.resolve(all.filter((c) => c.name.toLowerCase().startsWith(String(q).toLowerCase()))) },
   getWeather: (c) => { calls.push(['getWeather', c]); return Promise.resolve({ temp: 28, text: 'Clear', city: c && c.name }) },
-  focus: rec('focus'), launch: rec('launch'), quit: rec('quit'),
+  focus: rec('focus'), closeWindow: rec('closeWindow'), launch: rec('launch'), quit: rec('quit'),
   launchPin: rec('launchPin'), resolveApp: (lnk) => { calls.push(['resolveApp', lnk]); return Promise.resolve({ target: 'C:/fake/' + String(lnk).split('/').pop().replace('.lnk', '.exe') }) },
   exeIcon: () => Promise.resolve('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" rx="6" fill="%23e11"/></svg>'),
   listApps: () => Promise.resolve(apps), appIcon: (p) => Promise.resolve('data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><title>' + p + '</title></svg>')),

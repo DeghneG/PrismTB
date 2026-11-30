@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('prism', {
   getWeather: (place) => ipcRenderer.invoke('weather', place),
   searchCities: (q) => ipcRenderer.invoke('geocode', q),
   focus: (hwnd) => ipcRenderer.send('focus', hwnd),
+  closeWindow: (hwnd) => ipcRenderer.send('window:close', hwnd),
   launch: (id) => ipcRenderer.send('launch', id),
   quit: () => ipcRenderer.send('quit'),
   listApps: () => ipcRenderer.invoke('apps:list'),

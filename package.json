@@ -57,7 +57,8 @@
       "**/*.node",
       "node_modules/get-windows/**",
       "node_modules/koffi/**",
-      "electron/audio.ps1"
+      "electron/audio.ps1",
+      "electron/storeapps.ps1"
     ],
     "win": {
       "target": [

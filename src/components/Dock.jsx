@@ -17,18 +17,27 @@ function useExeIcon(path) {
   return src
 }
 
+// Hover card: one row per window. Click a row to bring that window forward; the X asks it to close.
 function Preview({ app, thumbs }) {
   return (
     <div className="preview panel">
-      {app.windows.slice(0, 4).map((w) => (
-        <div className="pv-row" key={w.id}>
-          <div
-            className={'pv-thumb' + (thumbs[w.id] ? ' has' : '')}
-            style={{ '--g1': app.g1 || '#444', '--g2': app.g2 || '#222', backgroundImage: thumbs[w.id] ? 'url(' + thumbs[w.id] + ')' : undefined }}
-          />
-          <div className="pv-title">{w.title || w.name}</div>
-        </div>
-      ))}
+      {app.windows.slice(0, 4).map((w) => {
+        const name = w.title || w.name
+        return (
+          <div className="pv-row" key={w.id}>
+            <button type="button" className="pv-main" aria-label={'Switch to ' + name} onClick={() => window.prism?.focus(w.id)}>
+              <span
+                className={'pv-thumb' + (thumbs[w.id] ? ' has' : '')}
+                style={{ '--g1': app.g1 || '#444', '--g2': app.g2 || '#222', backgroundImage: thumbs[w.id] ? 'url(' + thumbs[w.id] + ')' : undefined }}
+              />
+              <span className="pv-title">{name}</span>
+            </button>
+            <button type="button" className="pv-x" aria-label={'Close ' + name} title="Close window" onClick={() => window.prism?.closeWindow(w.id)}>
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
+          </div>
+        )
+      })}
     </div>
   )
 }

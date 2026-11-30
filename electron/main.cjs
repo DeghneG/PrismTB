@@ -4,6 +4,7 @@ const taskbar = require('./taskbar.cjs')
 const tray = require('./tray.cjs')
 const { extractIcon } = require('./icons.cjs')
 const { fullscreenWindows, HELPER_TITLES } = require('./fullscreen.cjs')
+const { closeWindow } = require('./winctl.cjs')
 
 // Memory: run the GPU in the main process (one fewer process) and make V8 favor small heaps.
 app.commandLine.appendSwitch('in-process-gpu')
@@ -51,6 +52,7 @@ function sampleStats() {
 }
 
 // ---------- running windows ----------
+let liveWindowIds = new Set() // windows from the latest sample: only these may be focused or closed from the bar
 const knownExes = new Set() // only exes seen in the live window list may have their icon read
 let getWindows
 async function sampleWindows() {
@@ -69,6 +71,7 @@ list.forEach((w) => w.owner?.path && knownExes.add(w.owner.path))
       knownExes.add(w.exe)
       windows.push(w)
     }
+    liveWindowIds = new Set(windows.map((w) => Number(w.id)))
     return { windows, activeId: active?.id ?? null }
   } catch (e) {
     return { windows: [], activeId: null }
@@ -258,9 +261,41 @@ const SHELL_ICONS = {
   'computer': () => [path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'shell32.dll'), 15],
 }
 
+// ---------- Microsoft Store / packaged apps (Claude, Spotify, Calculator...) ----------
+// They have no Start Menu shortcut file, so they are read from Windows' own app list instead.
+const STORE_PREFIX = 'shell:AppsFolder\\'
+const STORE_RE = /^shell:AppsFolder\\[\w.\-]+![\w.\-]+$/ // what a packaged-app launch address looks like
+const storeLogos = new Map() // launch address -> logo file
+let storeAppsPromise = null
+function loadStoreApps() {
+  storeAppsPromise ??= new Promise((resolve) => {
+    execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', unpacked(path.join(__dirname, 'storeapps.ps1'))],
+      { windowsHide: true, timeout: 20000, maxBuffer: 4 * 1024 * 1024 }, (err, out) => {
+        try {
+          const rows = JSON.parse(out.trim() || '[]')
+          const list = (Array.isArray(rows) ? rows : [rows]).filter((r) => r && r.name && r.appId).map((r) => {
+            const p = STORE_PREFIX + r.appId
+            if (r.logo) storeLogos.set(p, r.logo)
+            return { name: r.name, path: p }
+          })
+          resolve(list)
+        } catch { resolve([]) }
+      })
+  })
+  return storeAppsPromise
+}
+const openStoreApp = (p) => { if (STORE_RE.test(p)) execFile('explorer.exe', [p], { windowsHide: true }, () => {}) }
+
 async function resolveIcon(p) {
   if (iconCache.has(p)) return iconCache.get(p)
   const done = (img) => { const url = img.toDataURL(); iconCache.set(p, url); return url }
+  if (p.startsWith(STORE_PREFIX)) {
+    const logo = storeLogos.get(p)
+    if (logo && fs.existsSync(logo)) {
+      try { const img = nativeImage.createFromPath(logo); if (!img.isEmpty()) return done(img.resize({ width: 32, height: 32, quality: 'best' })) } catch {}
+    }
+    return null
+  }
 
   // 1. Where does this icon live? A shortcut can name its own icon (a file and an index inside it),
   //    otherwise use the program it launches. A plain program path is its own icon source.
@@ -431,6 +466,7 @@ app.whenReady().then(() => {
   ipcMain.handle('weather', (_e, place) => sampleWeather(place))
   ipcMain.handle('geocode', (_e, q) => searchCities(q))
   ipcMain.on('focus', (_e, hwnd) => focusWindow(hwnd))
+  ipcMain.on('window:close', (_e, hwnd) => { if (liveWindowIds.has(Number(hwnd))) closeWindow(hwnd) })
   ipcMain.on('launch', (_e, target) => {
     if (typeof target !== 'string' || !target) return
     // Only launch from the fixed launcher map defined below.
@@ -440,7 +476,14 @@ app.whenReady().then(() => {
   ipcMain.on('quit', () => app.quit())
 
   // ----- Start menu / search -----
-  ipcMain.handle('apps:list', () => scanApps())
+  ipcMain.handle('apps:list', async () => {
+    const files = scanApps()
+    const store = await loadStoreApps()
+    const have = new Set(files.map((a) => a.name.toLowerCase()))
+    const extra = store.filter((a) => !have.has(a.name.toLowerCase()))
+    extra.forEach((a) => knownApps.add(a.path))
+    return [...files, ...extra].sort((a, b) => a.name.localeCompare(b.name))
+  })
   ipcMain.handle('exe:icon', async (_e, p) => {
     const pinned = new Set((settings.pins || []).flatMap((e) => [e.exe, e.lnk].filter(Boolean)))
     if (!knownExes.has(p) && !pinned.has(p) && !knownApps.has(p)) return null
@@ -450,18 +493,23 @@ app.whenReady().then(() => {
   ipcMain.on('pin:launch', (_e, id) => {
     const e = (settings.pins || []).find((p) => p && p.id === id && !p.builtin)
     const target = e && (e.lnk || e.exe)
-    if (typeof target === 'string' && fs.existsSync(target)) shell.openPath(target)
+    if (typeof target === 'string' && target.startsWith(STORE_PREFIX)) openStoreApp(target) // pinned Store app
+    else if (typeof target === 'string' && fs.existsSync(target)) shell.openPath(target)
   })
   // Resolve a Start Menu shortcut to the program it launches (so running windows can be matched to the pin).
   ipcMain.handle('apps:resolve', (_e, lnk) => {
-    if (!knownApps.has(lnk)) return null
+    if (!knownApps.has(lnk) || lnk.startsWith(STORE_PREFIX)) return null
     try { return { target: shell.readShortcutLink(lnk).target || null } } catch { return null }
   })
   ipcMain.handle('apps:icon', async (_e, p) => {
     if (!knownApps.has(p)) return null
     return resolveIcon(p)
   })
-  ipcMain.on('apps:open', (_e, p) => { if (knownApps.has(p)) shell.openPath(p) })
+  ipcMain.on('apps:open', (_e, p) => {
+    if (!knownApps.has(p)) return
+    if (p.startsWith(STORE_PREFIX)) openStoreApp(p)
+    else shell.openPath(p)
+  })
   ipcMain.on('web-search', (_e, q) => {
     if (typeof q === 'string' && q.trim()) shell.openExternal('https://www.bing.com/search?q=' + encodeURIComponent(q.trim().slice(0, 300)))
   })
@@ -545,6 +593,7 @@ app.whenReady().then(() => {
 
   restoreTaskbar() // repair a previous unclean exit before doing anything else
   syncBars()
+  loadStoreApps() // warm the Store-app list (and its logos) in the background
   applyLogin()
   // Plugging a monitor in or out, or changing resolution, rebuilds the set of bars.
   let displayTimer = null

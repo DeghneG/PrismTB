@@ -199,6 +199,15 @@ app.whenReady().then(async () => {
   const pinnedLabels = () => js(`[...document.querySelectorAll('[data-group=pinned] .tb-btn')].map(b => b.getAttribute('aria-label'))`)
   const extraLabels = () => js(`[...document.querySelectorAll('[data-group=extras] .tb-btn')].map(b => b.getAttribute('aria-label'))`)
   const lastPins = () => js(`(() => { const c = calls().filter(x => x[0] === 'setSettings' && 'pins' in x[1]); return c.length ? c[c.length - 1][1].pins : 'none' })()`)
+  // ---- hover card: click to switch, X to close ----
+  const hoverRows = () => js(`document.querySelectorAll('.slot:hover .pv-row, .slot.hov .pv-row').length`)
+  await js(`document.querySelector('[aria-label="Browser"]').closest('.slot').classList.add('hov')`)
+  await test('hover card: each window has a Switch row and a Close button', async () => (await js(`!!document.querySelector('.slot.hov .pv-main[aria-label="Switch to Tab"]') && !!document.querySelector('.slot.hov .pv-x[aria-label="Close Tab"]')`)))
+  await test('hover card: clicking a window row brings that window forward', async () => { await js(`document.querySelector('.slot.hov .pv-main').click()`); return has('focus', 12) })
+  await test('hover card: the X asks that window to close (and does not switch to it)', async () => { await js(`document.querySelector('.slot.hov .pv-x').click()`); return (await has('closeWindow', 12)) && !(await has('focus', 12)) })
+  await test('hover card: a bridge covers the gap so the pointer can reach the card', async () => js(`(() => { const cs = getComputedStyle(document.querySelector('.slot.hov .preview'), '::after'); return cs.content !== 'none' && parseFloat(cs.height) >= 40 })()`))
+  await js(`document.querySelector('.slot.hov').classList.remove('hov')`)
+
   await test('dock: reset dock restores defaults', async () => { await openSettings(); await js(`click([...document.querySelectorAll('.settings button')].find(b => b.textContent === 'Reset to defaults'))`); await wait(300); return (await has('setSettings', { pins: null })) && (await pinnedLabels()).length === 7 })
   await test('dock: right-click an unpinned app offers Pin to dock', async () => { await rclick('Claude'); await wait(200); return (await js(`[...document.querySelectorAll('.ctx button')].map(b => b.textContent).join('|')`)) === 'Pin to dock' })
   await test('dock: Pin to dock moves it into the pinned group + toast', async () => {

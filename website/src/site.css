@@ -8,10 +8,10 @@
 @font-face { font-family: 'Selawik'; font-weight: 700; font-style: normal; font-display: swap; src: url('./fonts/selawkb.woff2') format('woff2'); }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { background: #070b1a; scrollbar-color: color-mix(in srgb, #fff 30%, transparent) transparent; }
+html { background: #0b1020; scrollbar-color: color-mix(in srgb, #fff 30%, transparent) transparent; }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 body {
-  margin: 0; min-height: 100vh; background: #070b1a; color: #fff;
+  margin: 0; min-height: 100vh; background: #0b1020; color: #fff;
   font-family: 'Segoe UI Variable', 'Segoe UI', 'Selawik', system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -30,24 +30,24 @@ a { color: inherit; }
   --ink-mute: rgba(255, 255, 255, .64);
   --line: rgba(255, 255, 255, .14);
   --pad: clamp(20px, 4.4vw, 64px);
+  --col: 1280px;
+  /* flat palette: one navy ground, a slightly lighter navy for surfaces, one accent (set live by the bar) */
+  --ground: #0b1020;
+  --surface: #151b30;
+  --surface-2: #1b2340;
+  /* left/right padding that lines an element up with the centred column */
+  --edge: max(var(--pad), calc((100% - var(--col)) / 2));
   position: relative; isolation: isolate;
 }
 
 /* the page is the desktop: the same glow the app's demo wallpaper uses */
-.s-wallpaper {
-  position: fixed; inset: 0; z-index: -1;
-  background:
-    radial-gradient(620px 620px at 6% 4%, rgba(42, 91, 255, .5), transparent 70%),
-    radial-gradient(700px 700px at 96% 26%, rgba(154, 63, 252, .45), transparent 70%),
-    radial-gradient(1100px 520px at 44% 108%, rgba(25, 195, 216, .38), transparent 70%),
-    #070b1a;
-}
+.s-wallpaper { position: fixed; inset: 0; z-index: -1; background: var(--ground); }
 
 .s-skip { position: absolute; left: 16px; top: -60px; z-index: 100; background: #fff; color: #0b1020; padding: 10px 16px; border-radius: 10px; font-weight: 600; text-decoration: none; }
 .s-skip:focus { top: 14px; }
 
 /* ---------- nav ---------- */
-.s-nav { position: relative; z-index: 5; display: flex; align-items: center; gap: 24px; padding: 26px var(--pad) 0; }
+.s-nav { position: relative; z-index: 5; display: flex; align-items: center; gap: 24px; padding: 26px var(--edge) 0; }
 .s-brand { display: inline-flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 650; text-decoration: none; margin-right: auto; }
 .s-nav nav { display: flex; align-items: center; gap: 28px; font-size: 15px; color: var(--ink-dim); }
 .s-nav nav a { text-decoration: none; }
@@ -62,7 +62,7 @@ main h3 { font-size: 20px; line-height: 1.25; font-weight: 600; margin-bottom: 6
 .s-h3-big { font-size: clamp(26px, 2.6vw, 34px) !important; letter-spacing: -.02em; }
 main p { font-size: 18px; line-height: 1.55; color: var(--ink-dim); max-width: 60ch; }
 main p + p { margin-top: 14px; }
-.s-lead { font-size: clamp(19px, 2vw, 23px) !important; line-height: 1.5 !important; margin-top: 28px; max-width: 30em !important; color: #fff !important; opacity: .88; }
+.s-lead { font-size: clamp(19px, 2vw, 23px) !important; line-height: 1.5 !important; margin-top: 34px; max-width: 30em !important; color: #fff !important; opacity: .88; }
 .s-mute { color: var(--ink-mute); }
 
 /* ---------- buttons ---------- */
@@ -87,10 +87,10 @@ main p + p { margin-top: 14px; }
 .s-browser { display: grid; gap: 12px; }
 .s-addr { height: 26px; border-radius: 13px; background: rgba(255, 255, 255, .09); display: flex; align-items: center; padding: 0 12px; }
 .s-addr span { width: 38%; height: 7px; border-radius: 4px; background: rgba(255, 255, 255, .22); }
-.s-hero-block { height: 120px; border-radius: 10px; background: linear-gradient(135deg, rgba(94, 234, 212, .5), rgba(2, 132, 199, .45)); }
+.s-hero-block { height: 120px; border-radius: 10px; background: #1f6f86; }
 .s-cols { display: grid; gap: 8px; }
 .s-player { display: grid; gap: 12px; justify-items: center; }
-.s-art { width: 118px; height: 118px; border-radius: 14px; background: linear-gradient(150deg, #ff8fb1, #7c3aed 70%, #2a3fd6); box-shadow: 0 14px 30px -10px rgba(0, 0, 0, .6); }
+.s-art { width: 118px; height: 118px; border-radius: 14px; background: #7c5cf0; box-shadow: 0 14px 30px -10px rgba(0, 0, 0, .6); }
 .s-meta { width: 100%; display: grid; gap: 7px; justify-items: center; }
 .s-prog { width: 100%; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .14); }
 .s-prog span { display: block; width: 38%; height: 100%; border-radius: 3px; background: #9be564; }
@@ -102,15 +102,15 @@ main p + p { margin-top: 14px; }
 .s-file span { width: 44px; height: 36px; border-radius: 8px; opacity: .9; }
 
 /* ---------- hero ---------- */
-.s-hero { position: relative; min-height: 100svh; margin-top: -64px; padding: 150px var(--pad) 180px; overflow: hidden; }
+.s-hero { position: relative; min-height: 100svh; margin-top: -64px; padding: 156px var(--edge) 190px; overflow: hidden; }
 .s-hero-copy { position: relative; z-index: 2; max-width: 640px; }
-.s-hero-desk { position: absolute; inset: 0; z-index: 1; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent 28%, #000 54%); mask-image: linear-gradient(90deg, transparent 28%, #000 54%); }
-.s-hero-desk .d1 { left: 50%; top: 17%; width: 38%; height: 46%; }
-.s-hero-desk .d2 { left: 60%; top: 33%; width: 36%; height: 44%; }
-.s-hero-desk .d3 { left: 76%; top: 8%; width: 20%; height: 31%; }
-.s-cta { margin-top: 36px; display: flex; flex-wrap: wrap; gap: 14px; }
+.s-hero-desk { position: absolute; top: 0; bottom: 0; left: var(--edge); right: var(--edge); z-index: 1; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent 28%, #000 54%); mask-image: linear-gradient(90deg, transparent 28%, #000 54%); }
+.s-hero-desk .d1 { left: 53%; top: 17%; width: 38%; height: 46%; }
+.s-hero-desk .d2 { left: 61%; top: 33%; width: 39%; height: 44%; }
+.s-hero-desk .d3 { left: 79%; top: 8%; width: 21%; height: 31%; }
+.s-cta { margin-top: 40px; display: flex; flex-wrap: wrap; gap: 14px; }
 .s-fine { margin-top: 18px !important; font-size: 15px !important; color: var(--ink-mute) !important; max-width: 72ch !important; }
-.s-try-looks { margin-top: 30px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.s-try-looks { margin-top: 36px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .s-try-looks span { margin-right: 6px; font-size: 15px; color: var(--ink-mute); }
 .s-try-looks button { height: 36px; padding: 0 16px; border-radius: 999px; background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px var(--line); font-size: 15px; color: var(--ink-dim); }
 .s-try-looks button:hover { background: rgba(255, 255, 255, .15); color: #fff; }
@@ -136,8 +136,8 @@ main p + p { margin-top: 14px; }
 .s-section > .s-stage { width: 100%; margin-left: auto; margin-right: auto; }
 .s-stage-box { position: relative; overflow: hidden; border-radius: 22px; box-shadow: 0 40px 90px -28px rgba(0, 0, 0, .85), inset 0 0 0 1px rgba(255, 255, 255, .12); }
 .s-stage-inner { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-.s-wall-a { background: radial-gradient(520px 380px at 14% 14%, rgba(42, 91, 255, .7), transparent 70%), radial-gradient(560px 420px at 88% 24%, rgba(154, 63, 252, .62), transparent 70%), radial-gradient(900px 340px at 50% 118%, rgba(25, 195, 216, .5), transparent 70%), #0d1126; }
-.s-wall-b { background: radial-gradient(520px 380px at 84% 16%, rgba(255, 143, 177, .5), transparent 70%), radial-gradient(560px 420px at 12% 30%, rgba(25, 195, 216, .5), transparent 70%), radial-gradient(900px 340px at 50% 118%, rgba(154, 63, 252, .5), transparent 70%), #0d1126; }
+.s-wall-a { background: #111936; }
+.s-wall-b { background: #0f1d2e; }
 .s-reserve-line { position: absolute; left: 0; right: 0; height: 0; border-top: 2px dashed rgba(255, 255, 255, .55); z-index: 3; pointer-events: none; }
 /* the bar hides its left island below 1280px of page width; inside a stage the desktop is always 1280 wide */
 .s-stage .left { display: flex; }
@@ -155,7 +155,7 @@ main p + p { margin-top: 14px; }
 
 /* ---------- glance: the side islands and panels, laid out together ---------- */
 .s-two-flip { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
-.s-collage { position: relative; height: 600px; border-radius: 24px; overflow: hidden; background: radial-gradient(420px 320px at 16% 12%, rgba(42, 91, 255, .55), transparent 70%), radial-gradient(460px 360px at 90% 60%, rgba(154, 63, 252, .5), transparent 70%), radial-gradient(700px 300px at 50% 120%, rgba(25, 195, 216, .42), transparent 70%), #0d1126; box-shadow: 0 40px 90px -28px rgba(0, 0, 0, .85), inset 0 0 0 1px rgba(255, 255, 255, .12); }
+.s-collage { position: relative; height: 600px; border-radius: 24px; overflow: hidden; background: #111936; box-shadow: 0 40px 90px -28px rgba(0, 0, 0, .85), inset 0 0 0 1px rgba(255, 255, 255, .12); }
 .s-collage .island, .s-collage .panel { position: absolute; }
 .s-collage .island.left { display: flex; left: 24px; top: 28px; bottom: auto; }
 .s-collage .island.right { right: 24px; top: 96px; bottom: auto; }
@@ -164,7 +164,7 @@ main p + p { margin-top: 14px; }
 
 /* ---------- controls (make it yours) ---------- */
 .s-looks-grid { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: clamp(24px, 3vw, 44px); align-items: start; }
-.s-controls { padding: 28px clamp(20px, 2.4vw, 32px); border-radius: 24px; background: linear-gradient(180deg, rgba(48, 54, 76, .6), rgba(22, 26, 42, .72)); backdrop-filter: blur(30px) saturate(1.5); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 0 0 1px rgba(255, 255, 255, .07), 0 28px 60px -16px rgba(0, 0, 0, .6); display: grid; gap: 22px; }
+.s-controls { padding: 28px clamp(20px, 2.4vw, 32px); border-radius: 24px; background: var(--surface); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1), 0 28px 60px -16px rgba(0, 0, 0, .6); display: grid; gap: 22px; }
 .s-control { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; align-items: center; gap: 14px; }
 .s-control-label { font-size: 15px; color: var(--ink-dim); }
 .s-seg { grid-column: 2 / 4; display: inline-flex; justify-self: start; padding: 3px; border-radius: 12px; background: rgba(127, 127, 127, .2); }
@@ -238,6 +238,10 @@ main p + p { margin-top: 14px; }
 @media (max-width: 1100px) {
   .bar-host .right { display: none; }
   .s-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* on medium screens the text column narrows so it never runs under the sample windows */
+@media (max-width: 1500px) {
+  .s-hero-copy { max-width: 560px; }
 }
 /* below this width the copy and the sample windows would collide, so the windows drop behind the lower half */
 @media (max-width: 1180px) {

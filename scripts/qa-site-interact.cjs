@@ -10,6 +10,7 @@ app.whenReady().then(async () => {
   const errors = []
   win.webContents.on('console-message', (e) => { if (e.level === 'error') errors.push(e.message) })
   const js = (c) => win.webContents.executeJavaScript(c)
+  const resizeTo = async (w, h) => { for (let i = 0; i < 20; i++) { win.setContentSize(w, h); await wait(250); const [cw] = win.getContentSize(); if (cw === w) return } throw new Error('window did not resize to ' + w) }
   const load = async () => { await win.loadFile(path.join(__dirname, '..', 'website', 'dist', 'index.html')); await wait(2400) }
   const test = async (name, fn) => {
     try { results.push([name, (await fn()) === false ? 'FAIL' : 'PASS']) } catch (e) { results.push([name, 'FAIL ' + String(e.message || e).slice(0, 90)]) }
@@ -112,13 +113,13 @@ app.whenReady().then(async () => {
   await test('all images/icons are decorative or labelled (no unlabeled buttons)', async () => js(`[...document.querySelectorAll('button')].every(b => (b.textContent || '').trim() || b.getAttribute('aria-label'))`))
 
   // phone width: no sideways scrolling, bar reduced to the dock
-  win.setContentSize(390, 800); await load()
+  await resizeTo(390, 800); await load()
   await test('phone: no horizontal scrolling', async () => js(`document.scrollingElement.scrollWidth <= window.innerWidth + 1`))
   await test('phone: bar is dock-only (no side islands, no system icons)', async () => js(`getComputedStyle(document.querySelector('.bar-host .right')).display === 'none' && getComputedStyle(document.querySelector('.bar-host .left')).display === 'none' && getComputedStyle(document.querySelector('.bar-host .dock > .group')).display === 'none'`))
   await test('phone: the Try a look buttons sit fully above the dock in the first viewport', async () => js(`(() => { const r = document.querySelector('.s-try-looks').getBoundingClientRect(); const d = document.querySelector('.bar-host .dock').getBoundingClientRect(); return r.bottom <= d.top - 4 })()`))
   await test('phone: the sample desktop behind the hero is hidden', async () => js(`getComputedStyle(document.querySelector('.s-hero-desk')).display === 'none'`))
   await test('phone: explanatory note is visible', async () => js(`getComputedStyle(document.querySelector('.s-phone-note')).display !== 'none'`))
-  win.setContentSize(1024, 760); await load()
+  await resizeTo(1024, 760); await load()
   await test('tablet: right island hidden so it cannot overlap the dock', async () => js(`getComputedStyle(document.querySelector('.bar-host .right')).display === 'none'`))
   await test('tablet: no horizontal scrolling', async () => js(`document.scrollingElement.scrollWidth <= window.innerWidth + 1`))
 
