@@ -3,6 +3,7 @@ const appbar = require('./appbar.cjs')
 const taskbar = require('./taskbar.cjs')
 const tray = require('./tray.cjs')
 const { extractIcon } = require('./icons.cjs')
+const { fullscreenWindows, HELPER_TITLES } = require('./fullscreen.cjs')
 
 // Memory: run the GPU in the main process (one fewer process) and make V8 favor small heaps.
 app.commandLine.appendSwitch('in-process-gpu')
@@ -57,13 +58,18 @@ async function sampleWindows() {
     getWindows ??= await import('get-windows')
     const [list, active] = await Promise.all([getWindows.openWindows(), getWindows.activeWindow()])
     const ownPid = process.pid
-    list.forEach((w) => w.owner?.path && knownExes.add(w.owner.path))
-    return {
-      windows: list
-        .filter((w) => w.owner?.path && w.owner.processId !== ownPid)
-        .map((w) => ({ id: w.id, title: w.title, name: w.owner.name, exe: w.owner.path })),
-      activeId: active?.id ?? null,
+list.forEach((w) => w.owner?.path && knownExes.add(w.owner.path))
+    const windows = list
+      .filter((w) => w.owner?.path && w.owner.processId !== ownPid && !HELPER_TITLES.test(w.title || ''))
+      .map((w) => ({ id: w.id, title: w.title, name: w.owner.name, exe: w.owner.path }))
+    // Full-screen games (League of Legends and similar) have no title bar, so the finder above skips them.
+    const have = new Set(windows.map((w) => w.id))
+    for (const w of fullscreenWindows([ownPid])) {
+      if (have.has(w.id)) continue
+      knownExes.add(w.exe)
+      windows.push(w)
     }
+    return { windows, activeId: active?.id ?? null }
   } catch (e) {
     return { windows: [], activeId: null }
   }

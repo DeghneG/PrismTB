@@ -1,0 +1,18 @@
+// Diagnostic: lists the windows PrismTB would show as running apps, and which ones only its extra finder adds.
+// Usage: electron scripts/windows-check.cjs        (read-only)
+const { app } = require('electron')
+const path = require('path')
+const { fullscreenWindows } = require('../electron/fullscreen.cjs')
+app.disableHardwareAcceleration()
+app.whenReady().then(async () => {
+  const gw = await import('file:///' + path.join(__dirname, '..', 'node_modules', 'get-windows', 'index.js').replace(/\\/g, '/'))
+  const base = await gw.openWindows()
+  console.log('Found by the normal finder (' + base.length + '):')
+  base.forEach((w) => console.log('  ' + (w.owner && w.owner.name) + '  -  ' + (w.title || '').slice(0, 60)))
+  const have = new Set(base.map((w) => w.id))
+  const extra = fullscreenWindows([process.pid]).filter((w) => !have.has(w.id))
+  console.log('Added by the full-screen / frameless finder (' + extra.length + '):')
+  extra.forEach((w) => console.log('  ' + w.name + '  -  ' + (w.title || '').slice(0, 60) + '  [' + w.exe + ']'))
+  console.log('(PrismTB\'s own bar windows can appear here when run from a second process; the app itself excludes them.)')
+  app.quit()
+})
