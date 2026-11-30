@@ -139,6 +139,22 @@ app.whenReady().then(async () => {
   })
   await test('city: Escape closes list first, panel stays', async () => { await openSettings(); await typeCity('Man'); await wait(800); await js(`${cityIn}.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`); await wait(200); return !(await js(`!!$('.suggest')`)) && (await js(`!!$('.settings')`)) })
   await test('city: one-letter input does not search', async () => { await js(`__qa.clear()`); await openSettings(); await typeCity('M'); await wait(700); return !(await has('searchCities')) })
+  await test('settings: Reduce motion On stops transitions, animations and panel fades', async () => {
+    await openSettings(); await js(seg('Reduce motion', 'On')); await wait(200)
+    const flag = await val(`document.documentElement.dataset.reduceMotion`)
+    const trans = await val(`getComputedStyle(document.querySelector('.tb-btn')).transitionDuration`)
+    const eq = await val(`getComputedStyle(document.querySelector('.eq i')).animationName`)
+    await js(`click(byLabel('Close'))`); await wait(150)
+    await js(`click(byLabel('Date and time'))`); await wait(60) // a panel opening now should already be fully visible
+    const opacity = await val(`getComputedStyle(document.querySelector('.calendar')).opacity`)
+    return flag === 'true' && trans === '0s' && eq === 'none' && opacity === '1' && (await has('setSettings', { reduceMotion: true }))
+  })
+  await test('settings: Reduce motion Off restores motion', async () => {
+    await openSettings(); await js(seg('Reduce motion', 'Off')); await wait(200)
+    const flag = await val(`document.documentElement.dataset.reduceMotion`)
+    const trans = await val(`getComputedStyle(document.querySelector('.tb-btn')).transitionDuration`)
+    return flag === 'false' && trans !== '0s' && (await has('setSettings', { reduceMotion: false }))
+  })
   await test('settings: Close button closes panel', async () => { await openSettings(); await js(`click(byLabel('Close'))`); await wait(200); return !(await panelOpen('.settings')) })
   await test('settings: Quit PrismTB calls quit', async () => { await openSettings(); await js(`click([...document.querySelectorAll('.settings button')].find(b => b.textContent.includes('Quit')))`); return has('quit') })
 

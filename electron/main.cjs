@@ -18,7 +18,7 @@ const BAR_HEIGHT = 520
 let win
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json')
 const DEFAULTS = { theme: 'dark', accent: '#7cc4ff', city: '', cityLat: null, cityLon: null, reserveSpace: true, pins: null, hideTaskbar: false, taskbarRestoreTo: null, taskbarWindowHidden: false,
-  startAtLogin: false, style: 'islands', opacity: 70, blur: 40, uiScale: 1, showWeather: true, showSystem: true, showMusic: true }
+  startAtLogin: false, style: 'islands', opacity: 70, blur: 40, uiScale: 1, reduceMotion: false, showWeather: true, showSystem: true, showMusic: true }
 
 function loadSettings() {
   try { return { ...DEFAULTS, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8').replace(/^﻿/, '')) } }

@@ -233,3 +233,8 @@ input { caret-color: var(--accent); }
 .slot.menu-open .tip, .slot.menu-open .preview { display: none; }
 .toast { position: absolute; left: 50%; translate: -50% 0; bottom: 64px; z-index: 30; padding: 8px 14px; border-radius: 12px; font-size: 13px; pointer-events: none; }
 .hint-line { color: var(--dim); font-size: 11px; margin-top: -4px; }
+/* ---------- reduce motion (Settings > Reduce motion) ---------- */
+[data-reduce-motion="true"] *, [data-reduce-motion="true"] *::before, [data-reduce-motion="true"] *::after {
+  transition: none !important; animation: none !important; scroll-behavior: auto !important;
+}
+[data-reduce-motion="true"] .eq i { height: 10px; }

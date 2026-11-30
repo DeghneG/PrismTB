@@ -27,7 +27,7 @@ export default function App() {
   useEffect(() => {
     applyLook(settings)
     if (!window.prism) document.body.classList.add('web')
-  }, [settings.theme, settings.accent, settings.style, settings.opacity, settings.blur, settings.uiScale])
+  }, [settings.theme, settings.accent, settings.style, settings.opacity, settings.blur, settings.uiScale, settings.reduceMotion])
 
   // Click-through: only capture the mouse while over an interactive surface.
   useEffect(() => {

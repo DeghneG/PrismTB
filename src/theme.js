@@ -16,6 +16,7 @@ export function applyLook(s) {
   const root = document.documentElement
   root.dataset.theme = s.theme
   root.dataset.style = s.style || 'islands'
+  root.dataset.reduceMotion = String(!!s.reduceMotion)
   root.style.setProperty('--accent', s.accent)
   root.style.setProperty('--glass', `linear-gradient(180deg, ${rgba(t.top, al[0])}, ${rgba(t.bottom, al[1])})`)
   root.style.setProperty('--blur', `${Math.max(0, Number(s.blur) || 0)}px`)

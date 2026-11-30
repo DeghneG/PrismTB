@@ -139,6 +139,9 @@ export default function SettingsPanel({ settings, update, onClose, onResetDock }
         onChange={(v) => update({ uiScale: v })}
       />
 
+      <Choice label="Reduce motion" value={!!settings.reduceMotion} options={onOff} onChange={(v) => update({ reduceMotion: v })} />
+      <small className="hint-line">Stops animations and the hover pop. Also on automatically if Windows animations are off.</small>
+
       <div className="group-title">Left island</div>
       <Choice label="Weather" value={!!settings.showWeather} options={onOff} onChange={(v) => update({ showWeather: v })} />
       <Choice label="CPU / RAM" value={!!settings.showSystem} options={onOff} onChange={(v) => update({ showSystem: v })} />

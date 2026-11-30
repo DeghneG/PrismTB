@@ -1,7 +1,13 @@
 import { useEffect, useLayoutEffect } from 'react'
 import gsap from 'gsap'
 
-const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+// Reduced motion if the user switched it on in PrismTB's settings, or Windows animations are off (the OS preference).
+// The setting is read from the saved copy too, because the intro runs before settings finish loading.
+const reduced = () => {
+  if (document.documentElement.dataset.reduceMotion === 'true') return true
+  try { if (JSON.parse(localStorage.getItem('prism-settings') || '{}').reduceMotion === true) return true } catch {}
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
 
 // One authored moment: islands rise in, then the dock slots settle in a quick wave.
 export function useIntro() {
