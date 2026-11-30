@@ -180,6 +180,17 @@ app.whenReady().then(async () => {
   await test('search: Enter on web result searches the web', async () => { await openSearch(); await js(`setInput($('.launcher input'), 'zzzqq')`); await wait(200); await js(`$('.launcher input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`); return has('webSearch', 'zzzqq') })
   await test('search: arrow keys move selection', async () => { await openSearch(); await js(`setInput($('.launcher input'), 'c')`); await wait(200); await js(`$('.launcher input').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))`); await wait(100); return (await js(`[...document.querySelectorAll('.results li')].findIndex(l => l.classList.contains('sel'))`)) === 1 })
   await test('search: clicking an app result opens it', async () => { await openSearch(); await js(`setInput($('.launcher input'), 'notepad')`); await wait(200); await js(`click($('.results li'))`); return has('openApp', 'C:/fake/Notepad.lnk') })
+  await test('search: icons follow the app when results change (no stale icon)', async () => {
+    await openSearch()
+    const firstIcon = () => js(`decodeURIComponent((document.querySelector('.results li img.ico') || {}).src || '')`)
+    await js(`setInput($('.launcher input'), 'note')`); await wait(400)
+    const a = await firstIcon()
+    await js(`setInput($('.launcher input'), 'cal')`); await wait(400)
+    const b = await firstIcon()
+    await js(`setInput($('.launcher input'), 'excel')`); await wait(400)
+    const c = await firstIcon()
+    return a.includes('Notepad') && b.includes('Calculator') && c.includes('Excel')
+  })
   await test('Escape closes any panel', async () => { await openSearch(); await js(`esc()`); await wait(200); return !(await panelOpen('.launcher')) })
 
   // ---- dock: pin / unpin / reorder ----

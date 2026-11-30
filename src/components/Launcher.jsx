@@ -6,14 +6,17 @@ const DEMO_APPS = ['Calculator', 'Chrome', 'Notepad', 'Paint', 'Spotify', 'Visua
 const PREFERRED = ['chrome', 'edge', 'firefox', 'visual studio code', 'code', 'spotify', 'word', 'excel', 'powerpoint', 'notepad', 'calculator', 'paint', 'photos', 'settings', 'terminal', 'figma', 'discord', 'steam']
 
 const iconCache = new Map()
+// The loaded icon is remembered together with the path it belongs to. When a list reuses this component for a
+// different app (search results change as you type), a stale icon is ignored instead of shown.
 function AppIcon({ app }) {
-  const [src, setSrc] = useState(iconCache.get(app.path) || null)
+  const [loaded, setLoaded] = useState({ path: app.path, src: iconCache.get(app.path) || null })
+  const src = loaded.path === app.path ? loaded.src : iconCache.get(app.path) || null
   useEffect(() => {
     if (src || !window.prism) return
     let dead = false
     window.prism.appIcon(app.path).then((u) => {
       if (u) iconCache.set(app.path, u)
-      if (!dead) setSrc(u)
+      if (!dead) setLoaded({ path: app.path, src: u })
     })
     return () => { dead = true }
   }, [app.path, src])
@@ -132,7 +135,7 @@ export default function Launcher({ mode, onClose, onPin }) {
       {query ? (
         <ul className="results" role="listbox">
           {results.map((r, i) => (
-            <li key={i} role="option" aria-selected={i === sel} className={i === sel ? 'sel' : ''} onMouseEnter={() => setSel(i)} onClick={() => run(r)} onContextMenu={r.kind === 'app' ? (e) => openCtx(e, r.app) : undefined}>
+            <li key={r.kind === 'app' ? r.app.path : r.kind} role="option" aria-selected={i === sel} className={i === sel ? 'sel' : ''} onMouseEnter={() => setSel(i)} onClick={() => run(r)} onContextMenu={r.kind === 'app' ? (e) => openCtx(e, r.app) : undefined}>
               {r.kind === 'app' ? <AppIcon app={r.app} /> : <span className="ico ph">{r.kind === 'calc' ? <Calc /> : <Globe />}</span>}
               <span className="rl">{r.label}</span>
               <small>{r.kind === 'app' ? 'App' : r.kind === 'calc' ? 'Enter copies' : 'Web'}</small>

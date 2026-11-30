@@ -2,6 +2,7 @@ const { app, BrowserWindow, screen, ipcMain, shell, desktopCapturer, nativeImage
 const appbar = require('./appbar.cjs')
 const taskbar = require('./taskbar.cjs')
 const tray = require('./tray.cjs')
+const { extractIcon } = require('./icons.cjs')
 
 // Memory: run the GPU in the main process (one fewer process) and make V8 favor small heaps.
 app.commandLine.appendSwitch('in-process-gpu')
@@ -243,27 +244,53 @@ function manifestLogo(exe) {
   return null
 }
 
+// Start Menu entries that are Windows shell items rather than files carry no readable icon; map the well-known ones.
+const SHELL_ICONS = {
+  'control panel': () => [path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'control.exe'), 0],
+  'windows media player': () => [path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Windows Media Player', 'wmplayer.exe'), 0],
+  'run': () => [path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'shell32.dll'), 24],
+  'computer': () => [path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'shell32.dll'), 15],
+}
+
 async function resolveIcon(p) {
   if (iconCache.has(p)) return iconCache.get(p)
-  const sources = [] // tried in order; { ico } is read as an image, { exe } may be a generic placeholder
-  let target = null
+  const done = (img) => { const url = img.toDataURL(); iconCache.set(p, url); return url }
+
+  // 1. Where does this icon live? A shortcut can name its own icon (a file and an index inside it),
+  //    otherwise use the program it launches. A plain program path is its own icon source.
+  let own = null, ownIndex = 0, target = null
   if (p.toLowerCase().endsWith('.lnk')) {
     let info = null
     try { info = shell.readShortcutLink(p) } catch {}
-    const own = expandEnv(info && info.icon)
-    if (own && fs.existsSync(own)) {
-      if (/\.ico$/i.test(own)) sources.push({ ico: own })
-      else if (/\.exe$/i.test(own)) sources.push({ exe: own })
-    }
-    target = expandEnv(info && info.target)
-    if (target && fs.existsSync(target)) sources.push({ exe: target })
+    own = expandEnv(info && info.icon) || null
+    ownIndex = (info && info.iconIndex) || 0
+    target = expandEnv(info && info.target) || null
   } else {
     target = p
-    sources.push({ exe: p })
   }
+
+  // 2. Read the real artwork straight from the file's resources (works for .ico, .exe, .dll, .cpl and any index).
+  //    Windows' getFileIcon hands back a blank placeholder for many programs, so this goes first.
+  const direct = []
+  if (own && fs.existsSync(own)) direct.push([own, ownIndex])
+  if (target && fs.existsSync(target) && /\.(exe|dll|cpl|scr)$/i.test(target)) direct.push([target, 0])
+  for (const [file, index] of direct) {
+    const img = extractIcon(file, index, 32)
+    if (img) return done(img)
+  }
+
+  const known = SHELL_ICONS[path.basename(p, '.lnk').toLowerCase()]
+  if (p.toLowerCase().endsWith('.lnk') && known) {
+    const [file, index] = known()
+    if (fs.existsSync(file)) { const img = extractIcon(file, index, 32); if (img) return done(img) }
+  }
+
+  // 3. Fallbacks for files with no icon resource.
   const logo = target && /\.exe$/i.test(target) ? manifestLogo(target) : null
+  const sources = []
+  if (own && fs.existsSync(own) && /\.ico$/i.test(own)) sources.push({ ico: own })
+  if (target && fs.existsSync(target)) sources.push({ exe: target })
   const generic = [] // placeholder icons, kept only as a last resort
-  const done = (img) => { const url = img.toDataURL(); iconCache.set(p, url); return url }
   for (const s of sources) {
     try {
       if (s.ico) {
@@ -284,11 +311,8 @@ async function resolveIcon(p) {
       if (!img.isEmpty()) return done(img.resize({ width: 32, height: 32, quality: 'best' }))
     } catch {}
   }
-  if (generic.length) return done(generic[0])
-  try { // last resort: the shortcut file itself
-    const img = await app.getFileIcon(p, { size: 'large' })
-    if (!img.isEmpty()) return done(img)
-  } catch {}
+  // Only Windows' blank placeholder is left (a broken shortcut or a program with no artwork): report no icon
+  // so the UI shows a clean lettered tile instead of a generic document picture.
   return null
 }
 

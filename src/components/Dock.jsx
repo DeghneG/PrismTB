@@ -3,13 +3,14 @@ import { useEffect, useState } from 'react'
 // App icons are fetched once per path and cached for the session.
 const exeIcons = new Map()
 function useExeIcon(path) {
-  const [src, setSrc] = useState(path ? exeIcons.get(path) || null : null)
+  const [loaded, setLoaded] = useState({ path, src: path ? exeIcons.get(path) || null : null })
+  const src = !path ? null : loaded.path === path ? loaded.src : exeIcons.get(path) || null
   useEffect(() => {
     if (!path || src || !window.prism?.exeIcon) return
     let dead = false
     window.prism.exeIcon(path).then((u) => {
       if (u) exeIcons.set(path, u)
-      if (!dead) setSrc(u)
+      if (!dead) setLoaded({ path, src: u })
     })
     return () => { dead = true }
   }, [path, src])
