@@ -33,7 +33,7 @@ It is a working taskbar, not a skin over the old one: it shows real running wind
 
 ## Capabilities and Constraints
 
-Confirmed features: centre dock with pinned apps and unpinned running apps (real icons), pin / unpin / reorder by right-click, live window thumbnails on hover, custom Start menu (installed apps, suggested apps, power actions) and quick search (apps, quick maths, web search), left island (weather with city autocomplete, CPU/RAM rings, now playing), right island (hidden-icons ^, network/volume/battery quick settings, calendar, notifications key), themes Dark / Light / Retro, four accent colours, styles Islands / Bar (TranslucentTB-like strip) / Clear, glass opacity and blur sliders, Small / Normal / Large size, Reduce motion, Start with Windows, reserve screen space, hide the Windows taskbar (with crash repair), bars on all monitors or main only.
+Confirmed features: centre dock with pinned apps and unpinned running apps (real icons), pin / unpin / reorder by right-click, live window thumbnails on hover, custom Start menu (installed apps, suggested apps, power actions) and quick search (apps, quick maths, web search), left island (weather with city autocomplete, CPU/RAM rings, now playing), right island (hidden-icons ^, network/volume/battery quick settings, calendar, notifications key), themes Dark / Light, four accent colours, styles Islands / Bar (TranslucentTB-like strip) / Clear, glass opacity and blur sliders, Small / Normal / Large size, Reduce motion, Start with Windows, reserve screen space, hide the Windows taskbar (with crash repair), bars on all monitors or main only.
 
 Constraints and honest limits:
 - Memory about 100-140 MB (Electron); a second monitor's bar adds about 25 MB.

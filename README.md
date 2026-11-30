@@ -6,7 +6,7 @@ A custom taskbar for Windows 10 and 11, with three floating glass islands instea
 - **Left island:** CPU/RAM, weather, now playing
 - **Right island:** volume, network, calendar, notifications
 - **Start menu and quick search:** apps, quick maths, web search
-- **Themes:** dark, light and retro, with four accent colors
+- **Themes:** dark and light, with four accent colors
 
 Built with Electron, React, Vite, Tailwind and GSAP.
 

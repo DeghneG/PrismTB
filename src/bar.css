@@ -15,12 +15,6 @@
   --glass: linear-gradient(180deg, rgba(255,255,255,.8), rgba(238,243,255,.7));
 }
 
-[data-theme="retro"] {
-  --fg: #f6e7c8;
-  --dim: rgba(246,231,200,.74);
-  --hair: rgba(246,231,200,.16);
-  --glass: linear-gradient(180deg, rgba(72,48,34,.78), rgba(38,26,20,.86));
-}
 
 
 .island {

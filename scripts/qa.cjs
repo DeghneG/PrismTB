@@ -30,7 +30,7 @@ app.whenReady().then(async () => {
   await js(`(()=>{const i=document.querySelector('.launcher input');const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(i,'12*(3+4)');i.dispatchEvent(new Event('input',{bubbles:true}))})()`)
   await shot('08-search-results')
   await js(`window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))`)
-  for (const t of ['light', 'retro']) {
+  for (const t of ['light']) {
     await js(`document.documentElement.dataset.theme='${t}'`)
     await shot('09-theme-' + t)
   }

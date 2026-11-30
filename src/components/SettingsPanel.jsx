@@ -112,8 +112,8 @@ export default function SettingsPanel({ settings, update, onClose, onResetDock, 
       <div className="group-title">Appearance</div>
       <Choice
         label="Theme" value={settings.theme}
-        options={[['dark', 'Dark'], ['light', 'Light'], ['retro', 'Retro']]}
-        onChange={(t) => update(t === 'retro' ? { theme: t, accent: '#ffb454' } : { theme: t })}
+        options={[['dark', 'Dark'], ['light', 'Light']]}
+        onChange={(t) => update({ theme: t })}
       />
       <div className="row">
         <span>Accent</span>

@@ -143,10 +143,9 @@ export default function Site() {
   }, [])
 
   const pickLook = (key) => {
-    if (key === 'retro') change({ theme: 'retro', accent: '#ffb454', style: 'islands' })
-    else change({ theme: 'dark', accent: BASE_LOOK.accent, style: key })
+    change({ theme: 'dark', accent: BASE_LOOK.accent, style: key })
   }
-  const lookActive = look.theme === 'retro' ? 'retro' : look.style
+  const lookActive = look.style
   const published = SITE.releasePublished
 
   return (
@@ -193,7 +192,7 @@ export default function Site() {
             </p>
             <div className="s-try-looks" role="radiogroup" aria-label="Try a look on the live bar">
               <span>Try a look</span>
-              {[...STYLES, ['retro', 'Retro']].map(([key, name]) => (
+              {STYLES.map(([key, name]) => (
                 <button key={key} type="button" role="radio" aria-checked={lookActive === key} className={lookActive === key ? 'on' : ''} onClick={() => pickLook(key)}>{name}</button>
               ))}
             </div>
@@ -238,8 +237,8 @@ export default function Site() {
               <Choice label="Style" value={look.style} options={STYLES} onChange={(v) => change({ style: v })} />
               <Choice
                 label="Theme" value={look.theme}
-                options={[['dark', 'Dark'], ['light', 'Light'], ['retro', 'Retro']]}
-                onChange={(v) => change(v === 'retro' ? { theme: v, accent: '#ffb454' } : { theme: v })}
+                options={[['dark', 'Dark'], ['light', 'Light']]}
+                onChange={(v) => change({ theme: v })}
               />
               <div className="s-control">
                 <span className="s-control-label">Accent</span>
@@ -271,7 +270,7 @@ export default function Site() {
         </section>
 
         {/* ---------- safe ---------- */}
-        <section id="safe" className="s-section" data-look='{"style":"islands","theme":"retro","accent":"#ffb454"}'>
+        <section id="safe" className="s-section" data-look='{"style":"islands","theme":"dark","accent":"#ffb454"}'>
           <div className="s-intro">
             <h2>Safe to try. Easy to undo.</h2>
             <p>Replacing part of Windows should never cost you your taskbar. This is exactly what PrismTB does.</p>

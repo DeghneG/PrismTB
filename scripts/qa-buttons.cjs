@@ -101,7 +101,6 @@ app.whenReady().then(async () => {
   // ---- settings panel ----
   const openSettings = async () => { await js(`click(byLabel('Prism settings'))`); await wait(450) }
   await test('settings: theme light', async () => { await openSettings(); await js(`click([...document.querySelectorAll('.settings .seg button')].find(b => b.textContent.toLowerCase() === 'light'))`); await wait(150); return (await js(`document.documentElement.dataset.theme`)) === 'light' })
-  await test('settings: theme retro (sets amber accent)', async () => { await openSettings(); await js(`click([...document.querySelectorAll('.settings .seg button')].find(b => b.textContent.toLowerCase() === 'retro'))`); await wait(150); return (await js(`document.documentElement.dataset.theme`)) === 'retro' && (await js(`getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()`)) === '#ffb454' })
   await test('settings: theme dark', async () => { await openSettings(); await js(`click([...document.querySelectorAll('.settings .seg button')].find(b => b.textContent.toLowerCase() === 'dark'))`); await wait(150); return (await js(`document.documentElement.dataset.theme`)) === 'dark' })
   await test('settings: accent swatch changes --accent', async () => { await openSettings(); await js(`click(byLabel('Accent #ff8fb1'))`); await wait(150); return (await js(`getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()`)) === '#ff8fb1' })
   await test('settings: reserve space Off saved', async () => { await openSettings(); await js(`click([...document.querySelectorAll('.settings .row')].find(r => r.textContent.includes('Reserve')).querySelectorAll('button')[1])`); return has('setSettings', { reserveSpace: false }) })
@@ -156,6 +155,7 @@ app.whenReady().then(async () => {
     return flag === 'false' && trans !== '0s' && (await has('setSettings', { reduceMotion: false }))
   })
   await test('settings: Show bar on Main only / All monitors saved', async () => { await openSettings(); await js(seg('Show bar on', 'Main only')); const a = await has('setSettings', { bars: 'primary' }); await js(seg('Show bar on', 'All monitors')); return a && (await has('setSettings', { bars: 'all' })) })
+  await test('settings: there is no Retro theme any more', async () => { await openSettings(); return !(await js(`[...document.querySelectorAll('.settings .seg button')].some(b => b.textContent.toLowerCase() === 'retro')`)) })
   await test('settings: Close button closes panel', async () => { await openSettings(); await js(`click(byLabel('Close'))`); await wait(200); return !(await panelOpen('.settings')) })
   await test('settings: Quit PrismTB calls quit', async () => { await openSettings(); await js(`click([...document.querySelectorAll('.settings button')].find(b => b.textContent.includes('Quit')))`); return has('quit') })
 

@@ -28,7 +28,11 @@ const DEFAULTS = { theme: 'dark', accent: '#7cc4ff', city: '', cityLat: null, ci
   startAtLogin: false, style: 'islands', opacity: 70, blur: 40, uiScale: 1, reduceMotion: false, showWeather: true, showSystem: true, showMusic: true }
 
 function loadSettings() {
-  try { return { ...DEFAULTS, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8').replace(/^﻿/, '')) } }
+  try {
+    const s = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8').replace(/^﻿/, '')) }
+    if (s.theme !== 'dark' && s.theme !== 'light') s.theme = 'dark' // the Retro theme was removed
+    return s
+  }
   catch { return { ...DEFAULTS } }
 }
 function saveSettings(s) {

@@ -33,8 +33,8 @@ app.whenReady().then(async () => {
 
   // ---- hero: "Try a look" on the live bar ----
   await test('hero: Try a look Clear switches the live bar style', async () => { await clickText('.s-try-looks button', 'Clear'); await wait(250); return (await html('style')) === 'clear' })
-  await test('hero: Try a look Retro switches theme + amber accent', async () => { await clickText('.s-try-looks button', 'Retro'); await wait(250); return (await html('theme')) === 'retro' && (await js(`getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()`)) === '#ffb454' })
   await test('hero: Try a look Islands restores dark islands', async () => { await clickText('.s-try-looks button', 'Islands'); await wait(250); return (await html('style')) === 'islands' && (await html('theme')) === 'dark' })
+  await test('hero: Try a look has the three styles and no Retro', async () => (await js(`[...document.querySelectorAll('.s-try-looks button')].map(b => b.textContent).join('|')`)) === 'Islands|Bar|Clear')
   await test('hero: a sample desktop sits behind the headline', async () => js(`document.querySelectorAll('.s-hero-desk .s-fwin').length === 3`))
 
   // ---- "A real taskbar": the tabbed sample desktop ----
