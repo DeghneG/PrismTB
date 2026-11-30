@@ -1,0 +1,53 @@
+// "Hidden icons" (^) support: drives Windows' own notification-area chevron so the real overflow
+// flyout (with its native icon menus) opens from PrismTB. Works on Windows 10; Windows 11's new
+// taskbar has no such button, in which case hasChevron() is false and the UI hides the ^.
+const koffi = require('koffi')
+
+const RECT = koffi.struct('TR_RECT', { left: 'int32', top: 'int32', right: 'int32', bottom: 'int32' })
+const user32 = koffi.load('user32.dll')
+const FindWindowW = user32.func('uintptr_t __stdcall FindWindowW(str16 cls, str16 title)')
+const FindWindowExW = user32.func('uintptr_t __stdcall FindWindowExW(uintptr_t parent, uintptr_t after, str16 cls, str16 title)')
+const IsWindowVisible = user32.func('bool __stdcall IsWindowVisible(uintptr_t h)')
+const PostMessageW = user32.func('bool __stdcall PostMessageW(uintptr_t h, uint32 m, uintptr_t w, intptr_t l)')
+const GetWindowRect = user32.func('bool __stdcall GetWindowRect(uintptr_t h, _Out_ TR_RECT *r)')
+const SetWindowPos = user32.func('bool __stdcall SetWindowPos(uintptr_t h, uintptr_t after, int x, int y, int cx, int cy, uint32 flags)')
+
+const BM_CLICK = 0x00f5
+const SWP_NOSIZE = 0x1, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10
+
+function chevronButton() {
+  const tray = FindWindowW('Shell_TrayWnd', null)
+  if (!tray) return 0
+  const notify = FindWindowExW(tray, 0, 'TrayNotifyWnd', null)
+  if (!notify) return 0
+  const btn = FindWindowExW(notify, 0, 'Button', null)
+  // Windows hides this button when "always show all icons" is on (nothing is overflowing).
+  return btn && IsWindowVisible(btn) ? btn : 0
+}
+
+function hasChevron() {
+  try { return chevronButton() !== 0 } catch { return false }
+}
+
+// Opens the real overflow flyout, then slides it horizontally to sit over anchorXPhysical.
+function showOverflow(anchorXPhysical, screenWidthPhysical) {
+  const btn = chevronButton()
+  if (!btn) return false
+  PostMessageW(btn, BM_CLICK, 0, 0)
+  if (typeof anchorXPhysical === 'number') {
+    setTimeout(() => {
+      try {
+        const ov = FindWindowW('NotifyIconOverflowWindow', null)
+        if (!ov || !IsWindowVisible(ov)) return
+        const r = {}
+        GetWindowRect(ov, r)
+        const w = r.right - r.left
+        const x = Math.max(0, Math.min(screenWidthPhysical - w, Math.round(anchorXPhysical - w / 2)))
+        SetWindowPos(ov, 0, x, r.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE)
+      } catch {}
+    }, 220)
+  }
+  return true
+}
+
+module.exports = { hasChevron, showOverflow }

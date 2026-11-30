@@ -59,6 +59,7 @@ export function useTray(active) {
   const [net, setNet] = useState({ type: 'none', name: '...', connected: false })
   const [audio, setAudio] = useState({ volume: 50, muted: false })
   const [battery, setBattery] = useState(null)
+  const [chevron, setChevron] = useState(!window.prism) // demo preview shows it; Electron asks Windows
 
   useEffect(() => {
     let dead = false, bat
@@ -84,6 +85,17 @@ export function useTray(active) {
     return () => { dead = true; clearInterval(t) }
   }, [])
 
+  // Windows hides its ^ when there are no hidden icons (or on Windows 11), so mirror that.
+  useEffect(() => {
+    const p = window.prism
+    if (!p?.hasTrayChevron) return
+    let dead = false
+    const go = () => p.hasTrayChevron().then((v) => !dead && setChevron(!!v))
+    go()
+    const t = setInterval(go, 30000)
+    return () => { dead = true; clearInterval(t) }
+  }, [])
+
   // Refresh volume whenever the quick panel opens (it may have changed elsewhere).
   useEffect(() => {
     if (active === 'quick') window.prism?.getAudio().then((a) => a && setAudio(a))
@@ -91,5 +103,5 @@ export function useTray(active) {
 
   const setVolume = (v) => { setAudio((a) => ({ ...a, volume: v, muted: false })); window.prism?.setVolume(v).then((a) => a && setAudio(a)); window.prism?.setMute(false) }
   const setMute = (m) => { setAudio((a) => ({ ...a, muted: m })); window.prism?.setMute(m).then((a) => a && setAudio(a)) }
-  return { tray: { net, audio, battery }, setVolume, setMute }
+  return { tray: { net, audio, battery, chevron }, setVolume, setMute }
 }

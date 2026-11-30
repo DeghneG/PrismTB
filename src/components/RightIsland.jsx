@@ -42,13 +42,21 @@ export default function RightIsland({ tray, panel, onPanel, onSettings }) {
   }, [])
   const time = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
   const date = now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })
-  const { net, audio, battery } = tray
+  const { net, audio, battery, chevron } = tray
   return (
     <div className="island side right">
       <button className="chip icon rs-opt" aria-label="Prism settings" onClick={onSettings}>
         <svg viewBox="0 0 24 24" width="18" height="18" {...S}><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4" /></svg>
       </button>
       <span className="sep tight rs-opt" />
+      {chevron && (
+        <button
+          className="chip icon chev" aria-label="Show hidden icons" title="Show hidden icons"
+          onClick={(e) => window.prism?.showHiddenIcons(e.screenX)}
+        >
+          <svg viewBox="0 0 24 24" width="16" height="16" {...S}><path d="M6 15l6-6 6 6" /></svg>
+        </button>
+      )}
       <button className={'chip tray' + (panel === 'quick' ? ' on' : '')} aria-label="Network, volume and battery" onClick={() => onPanel('quick')}>
         <NetIcon type={net.type} />
         <VolIcon volume={audio.volume} muted={audio.muted} />

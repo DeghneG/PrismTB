@@ -75,6 +75,8 @@ app.whenReady().then(async () => {
   await test('settings button opens settings', async () => { await js(`click(byLabel('Prism settings'))`); await wait(500); return panelOpen('.settings') })
   await test('tray opens quick settings', async () => { await js(`click(byLabel('Network, volume and battery'))`); await wait(500); return panelOpen('.quick') })
   await test('clock opens calendar', async () => { await js(`click(byLabel('Date and time'))`); await wait(500); return panelOpen('.calendar') })
+  await test('^ button is present and opens hidden icons', async () => { await js(`click(byLabel('Show hidden icons'))`); return js(`calls().some(c => c[0] === 'showHiddenIcons')`) })
+  await test('^ sits left of the network/volume group', async () => js(`(() => { const a = byLabel('Show hidden icons').getBoundingClientRect(), b = byLabel('Network, volume and battery').getBoundingClientRect(); return a.right <= b.left })()`))
   await test('bell sends notifications key', async () => { await js(`click(byLabel('Notifications'))`); return has('shellKey', 'notifications') })
 
   // ---- quick settings ----

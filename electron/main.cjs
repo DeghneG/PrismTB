@@ -1,6 +1,7 @@
 const { app, BrowserWindow, screen, ipcMain, shell, desktopCapturer } = require('electron')
 const appbar = require('./appbar.cjs')
 const taskbar = require('./taskbar.cjs')
+const tray = require('./tray.cjs')
 
 // Memory: run the GPU in the main process (one fewer process) and make V8 favor small heaps.
 app.commandLine.appendSwitch('in-process-gpu')
@@ -330,6 +331,14 @@ app.whenReady().then(() => {
     if (!key) return
     const ps = `Add-Type -Name K -Namespace P -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte a,byte b,uint c,int d);'; [P.K]::keybd_event(0x5B,0,0,0); [P.K]::keybd_event(${key},0,0,0); [P.K]::keybd_event(${key},0,2,0); [P.K]::keybd_event(0x5B,0,2,0)`
     execFile('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', ps], { windowsHide: true })
+  })
+  ipcMain.handle('tray:chevron', () => tray.hasChevron())
+  ipcMain.on('tray:overflow', (_e, screenX) => {
+    const d = screen.getPrimaryDisplay()
+    const sf = d.scaleFactor
+    // Windows closes its flyout if it can't take focus, so let go of the foreground first.
+    win?.blur()
+    setTimeout(() => tray.showOverflow(typeof screenX === 'number' ? Math.round(screenX * sf) : undefined, Math.round(d.bounds.width * sf)), 60)
   })
   ipcMain.on('take-focus', () => { win?.focus(); win?.webContents.focus() })
 

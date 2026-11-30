@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('prism', {
   exeIcon: () => Promise.resolve('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" rx="6" fill="%23e11"/></svg>'),
   listApps: () => Promise.resolve(apps), appIcon: () => Promise.resolve(null),
   openApp: rec('openApp'), webSearch: rec('webSearch'), power: rec('power'), takeFocus: rec('takeFocus'),
+  hasTrayChevron: () => Promise.resolve(true), showHiddenIcons: rec('showHiddenIcons'),
   getThumbs: () => Promise.resolve({}), hasBattery: () => Promise.resolve(false),
   getAudio: () => Promise.resolve({ volume: 40, muted: false }),
   setVolume: (v) => { calls.push(['setVolume', v]); return Promise.resolve({ volume: v, muted: false }) },
