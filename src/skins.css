@@ -18,7 +18,7 @@
 [data-skin="mono-black"] .tip { background: rgba(16,16,16,.96); color: #f5f5f5; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), 0 14px 30px -8px rgba(0,0,0,.9); }
 
 /* ---------- Mono White ---------- */
-[data-skin="mono-white"] { --fg: #111111; --dim: rgba(17,17,17,.68); --hair: rgba(0,0,0,.12); --accent: #111111; --accent-ink: #111111; --glass: linear-gradient(180deg, rgba(255,255,255,.96), rgba(240,240,243,.98)); }
+[data-skin="mono-white"] { --fg: #111111; --dim: rgba(17,17,17,.68); --hair: rgba(0,0,0,.12); --accent: #111111; --accent-ink: #111111; --glass: linear-gradient(180deg, #ffffff, #f1f1f4); }
 [data-skin="mono-white"] .tb-btn:not(.sys) { background: linear-gradient(160deg,#ffffff,#dedee2); box-shadow: inset 0 1px 0 #ffffff, inset 0 0 0 1px rgba(0,0,0,.1), 0 5px 12px -5px rgba(0,0,0,.35); }
 [data-skin="mono-white"] .tb-btn:not(.sys).active { background: linear-gradient(160deg,#ffffff,#d2d2d7); box-shadow: inset 0 1px 0 #ffffff, inset 0 0 0 1px rgba(0,0,0,.5), 0 8px 18px -5px rgba(0,0,0,.4); }
 [data-skin="mono-white"] .tb-btn { color: #17171a; }
@@ -98,6 +98,9 @@
 [data-skin][data-style="clear"] .strip, [data-skin][data-style="clear"] .island { background: none; box-shadow: none; backdrop-filter: none; }
 /* Clear has no background, so text must read on ANY wallpaper: Mono White's dark ink is replaced by white ink with the dark shadow every Clear bar gets. Its light tiles stay. */
 [data-skin="mono-white"][data-style="clear"] { --fg: #ffffff; --dim: rgba(255,255,255,.88); --hair: rgba(255,255,255,.4); --accent-ink: #ffffff; }
+/* panels (Start, search, settings, calendar, previews...) keep their light surface, so they keep dark ink even in Clear */
+[data-skin="mono-white"][data-style="clear"] .panel { --fg: #111111; --dim: rgba(17,17,17,.68); --hair: rgba(0,0,0,.12); --accent-ink: #111111; text-shadow: none; }
+[data-skin="mono-white"][data-style="clear"] .panel .chip, [data-skin="mono-white"][data-style="clear"] .panel .chip svg { text-shadow: none; filter: none; }
 [data-skin="mono-white"][data-style="clear"] .pill { background: rgba(255,255,255,.65); }
 [data-skin="mono-white"][data-style="clear"] .slot.active .pill { background: #ffffff; box-shadow: 0 0 8px rgba(0,0,0,.6); }
 /* every skin's Clear text gets a stronger dark halo than the generic one, so light ink survives light wallpapers too */

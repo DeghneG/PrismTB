@@ -264,6 +264,20 @@ const SHELL_ICONS = {
 const STORE_PREFIX = 'shell:AppsFolder\\'
 const STORE_RE = /^shell:AppsFolder\\[\w.\-]+![\w.\-]+$/ // what a packaged-app launch address looks like
 const storeLogos = new Map() // launch address -> logo file
+const storePlates = new Map() // launch address -> tile colour (#rrggbb) the logo is meant to sit on
+// Many Store logos are a white shape meant for a coloured tile (Spotify): lay the logo over that colour.
+function onPlate(img, hex) {
+  const mm = /^#([0-9a-f]{6})$/i.exec(hex || '')
+  if (!mm) return img
+  const n = parseInt(mm[1], 16), R = (n >> 16) & 255, G = (n >> 8) & 255, B = n & 255
+  const { width, height } = img.getSize()
+  const buf = Buffer.from(img.toBitmap()) // BGRA, premultiplied
+  for (let i = 0; i < buf.length; i += 4) {
+    const k = 1 - buf[i + 3] / 255
+    buf[i] = Math.min(255, Math.round(buf[i] + B * k)); buf[i + 1] = Math.min(255, Math.round(buf[i + 1] + G * k)); buf[i + 2] = Math.min(255, Math.round(buf[i + 2] + R * k)); buf[i + 3] = 255
+  }
+  return nativeImage.createFromBitmap(buf, { width, height })
+}
 let storeAppsPromise = null
 function loadStoreApps() {
   storeAppsPromise ??= new Promise((resolve) => {
@@ -274,6 +288,7 @@ function loadStoreApps() {
           const list = (Array.isArray(rows) ? rows : [rows]).filter((r) => r && r.name && r.appId).map((r) => {
             const p = STORE_PREFIX + r.appId
             if (r.logo) storeLogos.set(p, r.logo)
+            if (r.plate) storePlates.set(p, r.plate)
             return { name: r.name, path: p }
           })
           resolve(list)
@@ -290,7 +305,7 @@ async function resolveIcon(p) {
   if (p.startsWith(STORE_PREFIX)) {
     const logo = storeLogos.get(p)
     if (logo && fs.existsSync(logo)) {
-      try { const img = nativeImage.createFromPath(logo); if (!img.isEmpty()) return done(img.resize({ width: 32, height: 32, quality: 'best' })) } catch {}
+      try { const img = nativeImage.createFromPath(logo); if (!img.isEmpty()) return done(onPlate(img.resize({ width: 32, height: 32, quality: 'best' }), storePlates.get(p))) } catch {}
     }
     return null
   }

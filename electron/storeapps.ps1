@@ -9,12 +9,14 @@ $out = foreach ($a in (Get-StartApps)) {
   $family = ($a.AppID -split '!')[0]
   $appKey = ($a.AppID -split '!')[1]
   $logo = $null
+  $plate = $null
   $dir = $packages[$family]
   if ($dir -and (Test-Path "$dir\AppxManifest.xml")) {
     try {
       [xml]$m = Get-Content "$dir\AppxManifest.xml"
       $node = $m.Package.Applications.Application | Where-Object { $_.Id -eq $appKey } | Select-Object -First 1
       if (-not $node) { $node = $m.Package.Applications.Application | Select-Object -First 1 }
+      $plate = @($node.VisualElements.BackgroundColor)[0]
       $rel = $node.VisualElements.Square44x44Logo
       if (-not $rel) { $rel = $node.VisualElements.Square150x150Logo }
       if ($rel) {
@@ -29,6 +31,6 @@ $out = foreach ($a in (Get-StartApps)) {
       }
     } catch {}
   }
-  [pscustomobject]@{ name = $a.Name; appId = $a.AppID; logo = $logo }
+  [pscustomobject]@{ name = $a.Name; appId = $a.AppID; logo = $logo; plate = $plate }
 }
 @($out) | ConvertTo-Json -Compress
