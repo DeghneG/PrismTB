@@ -1,5 +1,6 @@
 const { app, BrowserWindow, screen, ipcMain, shell, desktopCapturer } = require('electron')
 const appbar = require('./appbar.cjs')
+const taskbar = require('./taskbar.cjs')
 const path = require('path')
 const fs = require('fs')
 const os = require('os')
@@ -11,10 +12,10 @@ const BAR_HEIGHT = 460
 
 let win
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json')
-const DEFAULTS = { theme: 'dark', accent: '#7cc4ff', city: '', reserveSpace: true }
+const DEFAULTS = { theme: 'dark', accent: '#7cc4ff', city: '', reserveSpace: true, hideTaskbar: false, taskbarRestoreTo: null }
 
 function loadSettings() {
-  try { return { ...DEFAULTS, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) } }
+  try { return { ...DEFAULTS, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8').replace(/^﻿/, '')) } }
   catch { return { ...DEFAULTS } }
 }
 function saveSettings(s) {
@@ -158,6 +159,25 @@ function scanApps() {
 if (!app.requestSingleInstanceLock()) app.quit()
 
 let settings
+// Opt-in: auto-hide the original taskbar. 'taskbarRestoreTo' is a marker saved to disk while we
+// are holding the taskbar hidden, so a crash can be repaired on the next launch.
+function restoreTaskbar() {
+  try {
+    if (settings.taskbarRestoreTo === false) taskbar.setAutoHide(false)
+  } catch (e) { console.error('taskbar restore failed', e.message) }
+  if (settings.taskbarRestoreTo !== null) { settings.taskbarRestoreTo = null; saveSettings(settings) }
+}
+function applyTaskbar() {
+  try {
+    if (!settings.hideTaskbar) return restoreTaskbar()
+    if (settings.taskbarRestoreTo === null && !taskbar.isAutoHide()) {
+      settings.taskbarRestoreTo = false // it was NOT auto-hide before us; remember that
+      saveSettings(settings)
+    }
+    taskbar.setAutoHide(true)
+  } catch (e) { console.error('taskbar hide failed', e.message) }
+}
+
 function applyReserve() {
   try {
     if (settings.reserveSpace) appbar.reserve(win, screen.getPrimaryDisplay(), 80)
@@ -169,7 +189,7 @@ app.whenReady().then(() => {
 
   ipcMain.on('set-ignore-mouse', (_e, ignore) => win?.setIgnoreMouseEvents(ignore, { forward: true }))
   ipcMain.handle('settings:get', () => settings)
-  ipcMain.handle('settings:set', (_e, patch) => { settings = { ...settings, ...patch }; saveSettings(settings); if ('reserveSpace' in patch) applyReserve(); return settings })
+  ipcMain.handle('settings:set', (_e, patch) => { settings = { ...settings, ...patch }; saveSettings(settings); if ('reserveSpace' in patch) applyReserve(); if ('hideTaskbar' in patch) applyTaskbar(); return settings })
   ipcMain.handle('thumbs', async (_e, ids) => {
     try {
       const want = new Set((Array.isArray(ids) ? ids : []).map((i) => 'window:' + Number(i) + ':0'))
@@ -241,12 +261,14 @@ app.whenReady().then(() => {
   })
   ipcMain.on('take-focus', () => { win?.focus(); win?.webContents.focus() })
 
+  restoreTaskbar() // repair a previous unclean exit before doing anything else
   createWindow()
   applyReserve()
-  app.on('before-quit', () => appbar.release())
-  app.on('will-quit', () => appbar.release())
-  process.on('exit', () => appbar.release())
-  for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { appbar.release(); app.exit(0) })
+  applyTaskbar()
+  app.on('before-quit', () => { appbar.release(); restoreTaskbar() })
+  app.on('will-quit', () => { appbar.release(); restoreTaskbar() })
+  process.on('exit', () => { appbar.release(); restoreTaskbar() })
+  for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { appbar.release(); restoreTaskbar(); app.exit(0) })
   win.on('blur', () => win.webContents.send('blur'))
 
   const push = (ch, v) => win && !win.isDestroyed() && win.webContents.send(ch, v)

@@ -23,7 +23,7 @@ export function useLive() {
 }
 
 export function useSettings() {
-  const [s, setS] = useState({ theme: 'dark', accent: '#7cc4ff', city: '', reserveSpace: true })
+  const [s, setS] = useState({ theme: 'dark', accent: '#7cc4ff', city: '', reserveSpace: true, hideTaskbar: false })
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem('prism-settings') || 'null')

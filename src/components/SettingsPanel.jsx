@@ -44,6 +44,15 @@ export default function SettingsPanel({ settings, update, onClose }) {
         </div>
       </div>
 
+      <div className="row">
+        <span>Hide Windows taskbar</span>
+        <div className="seg">
+          {[[true, 'on'], [false, 'off']].map(([v, l]) => (
+            <button key={l} className={!!settings.hideTaskbar === v ? 'on' : ''} onClick={() => update({ hideTaskbar: v })}>{l}</button>
+          ))}
+        </div>
+      </div>
+
       <form className="row" onSubmit={(e) => { e.preventDefault(); update({ city: city.trim() }) }}>
         <span>Weather city</span>
         <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="e.g. Manila" />
@@ -51,6 +60,7 @@ export default function SettingsPanel({ settings, update, onClose }) {
       </form>
 
       <div className="row foot">
+        <small>Hiding turns on Windows' own taskbar auto-hide and is undone when PrismTB quits.</small>
         <small>Weather looks up only the city you type (Open-Meteo).</small>
         {window.prism && <button className="seg-btn danger" onClick={() => window.prism.quit()}>Quit PrismTB</button>}
       </div>
