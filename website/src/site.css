@@ -34,7 +34,6 @@ a { color: inherit; }
   /* flat palette: one navy ground, a slightly lighter navy for surfaces, one accent (set live by the bar) */
   --ground: #0b1020;
   --surface: #151b30;
-  --surface-2: #1b2340;
   /* left/right padding that lines an element up with the centred column */
   --edge: max(var(--pad), calc((100% - var(--col)) / 2));
   position: relative; isolation: isolate;

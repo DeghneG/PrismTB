@@ -1,6 +1,6 @@
 /* PrismTB skins: Mono Black, Mono White, Camo, Retro 8-bit, Christmas.
    Designs come from the "PrismTB Skins" Design canvas. A skin makes the bar a full-width strip (the app sets
-   data-style="bar" while a skin is active) and then re-colours it. Skins write their own --accent / --glass, so the
+   a skin works with all three styles) and re-colours it. Skins write their own --accent / --glass, so the
    Theme, Accent, Opacity and Blur settings do not apply while one is on. */
 @import "@fontsource/vt323/latin-400.css";
 @import "@fontsource/press-start-2p/latin-400.css";
@@ -22,6 +22,8 @@
 [data-skin="mono-white"] .tb-btn:not(.sys) { background: linear-gradient(160deg,#ffffff,#dedee2); box-shadow: inset 0 1px 0 #ffffff, inset 0 0 0 1px rgba(0,0,0,.1), 0 5px 12px -5px rgba(0,0,0,.35); }
 [data-skin="mono-white"] .tb-btn:not(.sys).active { background: linear-gradient(160deg,#ffffff,#d2d2d7); box-shadow: inset 0 1px 0 #ffffff, inset 0 0 0 1px rgba(0,0,0,.5), 0 8px 18px -5px rgba(0,0,0,.4); }
 [data-skin="mono-white"] .tb-btn { color: #17171a; }
+/* the system buttons (Start, Search, Task View, Widgets) have no tile, so they use the skin's text color, not the tile ink */
+[data-skin="mono-white"] .tb-btn.sys { color: var(--fg); }
 [data-skin="mono-white"] .tb-btn::after { background: linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,255,255,0) 55%); }
 [data-skin="mono-white"] .pill { background: rgba(0,0,0,.4); }
 [data-skin="mono-white"] .slot.active .pill { background: #111; box-shadow: 0 0 8px rgba(0,0,0,.35); }
@@ -94,7 +96,13 @@
 [data-skin][data-style="islands"] .island { background: var(--skin-bg); box-shadow: var(--skin-island-shadow); backdrop-filter: var(--skin-blur); }
 /* Clear: no glass, only the skin's tiles, text and separators sit on the desktop */
 [data-skin][data-style="clear"] .strip, [data-skin][data-style="clear"] .island { background: none; box-shadow: none; backdrop-filter: none; }
-[data-skin="mono-white"][data-style="clear"] .chip, [data-skin="mono-white"][data-style="clear"] .tb-btn.sys { text-shadow: 0 0 6px rgba(255,255,255,.85); }
+/* Clear has no background, so text must read on ANY wallpaper: Mono White's dark ink is replaced by white ink with the dark shadow every Clear bar gets. Its light tiles stay. */
+[data-skin="mono-white"][data-style="clear"] { --fg: #ffffff; --dim: rgba(255,255,255,.88); --hair: rgba(255,255,255,.4); --accent-ink: #ffffff; }
+[data-skin="mono-white"][data-style="clear"] .pill { background: rgba(255,255,255,.65); }
+[data-skin="mono-white"][data-style="clear"] .slot.active .pill { background: #ffffff; box-shadow: 0 0 8px rgba(0,0,0,.6); }
+/* every skin's Clear text gets a stronger dark halo than the generic one, so light ink survives light wallpapers too */
+[data-skin][data-style="clear"] .chip, [data-skin][data-style="clear"] .eq { text-shadow: 0 1px 3px rgba(0,0,0,.9), 0 0 10px rgba(0,0,0,.55); }
+[data-skin][data-style="clear"] .tb-btn.sys, [data-skin][data-style="clear"] .chip svg { filter: drop-shadow(0 1px 3px rgba(0,0,0,.85)); }
 [data-skin="camo"][data-style="bar"] .strip { overflow: hidden; }
 
 /* decorations: drawn on the strip (Bar) or on each island (Islands) */

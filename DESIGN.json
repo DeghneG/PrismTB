@@ -1,35 +1,60 @@
 {
   "name": "PrismTB website",
-  "source": ["website/src/site.css", "website/src/Site.jsx", "src/theme.js", "src/bar.css"],
+  "source": ["website/src/site.css", "website/src/Site.jsx", "website/src/Stage.jsx", "website/src/Faux.jsx", "website/src/icons.jsx", "src/theme.js", "src/skins.css", "src/bar.css", "src/App.jsx", "logo/logo.svg"],
   "inherits": "design/DESIGN-SPEC.md",
   "tokens": {
     "color": {
-      "wallpaper-base": "#070b1a",
+      "ground": "#0b1020",
+      "surface": "#151b30",
+      "surface-2": "#1b2340 (declared, unused)",
+      "stage-wall-a": "#111936",
+      "stage-wall-b": "#0f1d2e",
       "ink": "#ffffff",
       "ink-dim": "rgba(255,255,255,.8)",
       "ink-mute": "rgba(255,255,255,.64)",
       "line": "rgba(255,255,255,.14)",
       "on-accent": "#0b1020",
-      "accent-live": "var(--accent), written on <html> by the bar's applyLook; default #7cc4ff",
-      "accents": ["#7cc4ff", "#ff8fb1", "#9be564", "#ffb454"]
+      "accent-live": "var(--accent), written by the bar's applyLook (on <html> for the main bar, on .bar-scope for stages); default #7cc4ff",
+      "accents": ["#7cc4ff", "#ff8fb1", "#9be564", "#ffb454"],
+      "logo": { "navy": "#0B1F4B", "prism": ["#8FB4FF", "#FFFFFF"], "beam": ["#FF6B6B", "#FFB547", "#4ADE9A", "#8FB4FF", "#A78BFA"] }
     },
     "type": {
-      "family": "'Segoe UI Variable','Segoe UI','Selawik',system-ui,sans-serif",
+      "family": "'Segoe UI Variable','Segoe UI','Selawik',system-ui,-apple-system,sans-serif",
       "h1": "clamp(52px,8.2vw,96px)/.96 700 -.035em",
       "h2": "clamp(40px,5.2vw,72px)/1 700 -.03em",
       "h3": "20px/1.25 600",
-      "body": "18px/1.55 400 (rows 17px)",
+      "h3-big": "clamp(26px,2.6vw,34px)",
+      "lead": "clamp(19px,2vw,23px)/1.5",
+      "body": "18px/1.55 400 (rows 17px, flow and downloads 16.5px)",
       "small": "14-16px"
     },
-    "radius": { "button": "16px", "panel": "24px", "segment": "12px", "pill": "999px" },
-    "space": { "pad": "clamp(20px,4.4vw,64px)", "section": "clamp(64px,10vh,112px)", "row": "28px" },
-    "breakpoints": ["1100px", "960px", "640px"],
+    "radius": { "button": "16px", "panel": "24px", "stage": "22px", "window": "14px", "segment": "12px", "pill": "999px" },
+    "space": { "pad": "clamp(20px,4.4vw,64px)", "column": "1280px", "edge": "max(--pad, (100% - --col) / 2)", "section": "clamp(64px,10vh,112px)" },
+    "breakpoints": ["1500px", "1180px", "1100px", "960px", "640px"],
+    "stage": { "design": "1280x680", "narrow": "760x560 below 600px wide", "reserve-line-bottom": "52px" },
     "motion": { "accent": ".4s", "lift": ".2s", "reduced": "transitions off, scroll re-skin off, demo stats static" }
   },
-  "relationship": {
-    "bar-writes": ["data-theme", "data-style", "data-reduce-motion", "--accent", "--glass", "--blur"],
-    "page-reads": ["--accent"],
-    "page-owns": ["--ink-dim", "--ink-mute", "--line", "--pad"]
+  "themes": ["dark", "light"],
+  "styles": ["islands", "bar", "clear"],
+  "skins": {
+    "mono-black": { "accent": "#ffffff", "on-accent": "#0b1020" },
+    "mono-white": { "accent": "#111111", "on-accent": "#ffffff" },
+    "camo": { "accent": "#e9dca0", "on-accent": "#1d170f" },
+    "christmas": { "accent": "#f4c542", "on-accent": "#2b0a0d" },
+    "retro-8bit": { "accent": "#dce562", "on-accent": "#021f33", "fonts": ["VT323", "Press Start 2P"], "pixel-icons": "src/pixel.js" },
+    "paints": { "islands": "each island", "bar": "full-width strip", "clear": "nothing" },
+    "site-exposure": "imports skins.css; no site skin picker, only the embedded settings panel of the main bar"
   },
-  "not_canonized": ["!important on lead/fine/smart text", "duplicate .s-phone-note rule", "hard-coded .s-hint offset"]
+  "relationship": {
+    "bar-writes": ["data-theme", "data-skin", "data-style", "data-reduce-motion", "--accent", "--glass", "--blur"],
+    "page-reads": ["--accent"],
+    "page-owns": ["--ink-dim", "--ink-mute", "--line", "--pad", "--col", "--edge", "--ground", "--surface"]
+  },
+  "not_canonized": [
+    "!important on lead, fine, smart, caption, intro, center, h3-big, faq and mobile overrides",
+    "unused --surface-2",
+    "index.html theme-color #070b1a differs from ground #0b1020",
+    "hard-coded .s-hint offset (66px)",
+    "stale skins.css header comment about data-style=bar"
+  ]
 }

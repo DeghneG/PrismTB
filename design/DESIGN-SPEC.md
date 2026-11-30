@@ -126,7 +126,7 @@ Reduced motion: disable the transitions and the equalizer animation under `@medi
 - Real running-app list (npm: `get-windows`)
 - Weather, CPU/RAM, now-playing widgets
 - Custom Start menu / quick search
-- Themes (retro palette idea)
+- Skins: Mono Black, Mono White, Camo, Retro 8-bit and Christmas are built (see `src/skins.css`); each works with Islands, Bar and Clear
 
 ## Technical notes (for building)
 
