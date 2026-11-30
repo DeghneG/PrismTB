@@ -32,21 +32,22 @@ function hasChevron() {
   try { return chevronButton() !== 0 } catch { return false }
 }
 
-// Opens the real overflow flyout, then slides it horizontally to sit over anchorXPhysical.
-function showOverflow(anchorXPhysical, screenWidthPhysical) {
+// Opens the real overflow flyout, then moves it over anchorXPhysical, just above the bar of the clicked monitor.
+// area = { left, right, barTop } in physical pixels.
+function showOverflow(anchorXPhysical, area) {
   const btn = chevronButton()
   if (!btn) return false
   PostMessageW(btn, BM_CLICK, 0, 0)
-  if (typeof anchorXPhysical === 'number') {
+  if (typeof anchorXPhysical === 'number' && area) {
     setTimeout(() => {
       try {
         const ov = FindWindowW('NotifyIconOverflowWindow', null)
         if (!ov || !IsWindowVisible(ov)) return
         const r = {}
         GetWindowRect(ov, r)
-        const w = r.right - r.left
-        const x = Math.max(0, Math.min(screenWidthPhysical - w, Math.round(anchorXPhysical - w / 2)))
-        SetWindowPos(ov, 0, x, r.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE)
+        const w = r.right - r.left, h = r.bottom - r.top
+        const x = Math.max(area.left, Math.min(area.right - w, Math.round(anchorXPhysical - w / 2)))
+        SetWindowPos(ov, 0, x, area.barTop - h, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE)
       } catch {}
     }, 220)
   }

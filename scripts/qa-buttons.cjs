@@ -155,6 +155,7 @@ app.whenReady().then(async () => {
     const trans = await val(`getComputedStyle(document.querySelector('.tb-btn')).transitionDuration`)
     return flag === 'false' && trans !== '0s' && (await has('setSettings', { reduceMotion: false }))
   })
+  await test('settings: Show bar on Main only / All monitors saved', async () => { await openSettings(); await js(seg('Show bar on', 'Main only')); const a = await has('setSettings', { bars: 'primary' }); await js(seg('Show bar on', 'All monitors')); return a && (await has('setSettings', { bars: 'all' })) })
   await test('settings: Close button closes panel', async () => { await openSettings(); await js(`click(byLabel('Close'))`); await wait(200); return !(await panelOpen('.settings')) })
   await test('settings: Quit PrismTB calls quit', async () => { await openSettings(); await js(`click([...document.querySelectorAll('.settings button')].find(b => b.textContent.includes('Quit')))`); return has('quit') })
 

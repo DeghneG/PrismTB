@@ -40,19 +40,26 @@ function setAutoHide(on) {
 
 // Auto-hide alone still lets the taskbar pop up (screen-edge hover, flashing apps, focus), which would cover
 // PrismTB. Hiding the taskbar windows themselves keeps it gone; the caller re-asserts it and restores on exit.
-function taskbarWindows() {
+function primaryTaskbar() { return FindWindowW('Shell_TrayWnd', null) }
+function secondaryTaskbars() {
   const out = []
-  const primary = FindWindowW('Shell_TrayWnd', null)
-  if (primary) out.push(primary)
   let h = 0
-  for (let i = 0; i < 8; i++) { // secondary monitors
+  for (let i = 0; i < 8; i++) { // one per extra monitor
     h = FindWindowExW(0, h, 'Shell_SecondaryTrayWnd', null)
     if (!h) break
     out.push(h)
   }
   return out
 }
-function anyVisible() { return taskbarWindows().some((h) => IsWindowVisible(h)) }
-function setWindowsHidden(hide) { taskbarWindows().forEach((h) => ShowWindow(h, hide ? SW_HIDE : SW_SHOWNA)) }
+// kind: 'primary' | 'secondary' | 'all'
+function windowsOf(kind) {
+  const list = []
+  if (kind !== 'secondary') { const p = primaryTaskbar(); if (p) list.push(p) }
+  if (kind !== 'primary') list.push(...secondaryTaskbars())
+  return list
+}
+function anyVisible(kind = 'all') { return windowsOf(kind).some((h) => IsWindowVisible(h)) }
+function setHidden(kind, hide) { windowsOf(kind).forEach((h) => ShowWindow(h, hide ? SW_HIDE : SW_SHOWNA)) }
+function setWindowsHidden(hide) { setHidden('all', hide) }
 
-module.exports = { isAutoHide, setAutoHide, anyVisible, setWindowsHidden }
+module.exports = { isAutoHide, setAutoHide, anyVisible, setHidden, setWindowsHidden }

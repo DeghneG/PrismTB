@@ -9,15 +9,19 @@ app.commandLine.appendSwitch('js-flags', '--lite-mode --max-old-space-size=48')
 const path = require('path')
 const fs = require('fs')
 const os = require('os')
+
+// Keep settings in the same folder for dev runs and installed builds (and for old installs), whatever the app is named.
+app.setPath('userData', path.join(app.getPath('appData'), 'prismtb'))
+// Files inside the .asar archive can't be read by other programs (PowerShell); packaged builds unpack them beside it.
+const unpacked = (p) => p.replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`)
 const { execFile, spawn } = require('child_process')
 
 // One full-width transparent window along the bottom; empty areas are click-through.
 // Tall enough to host popups (settings, start menu, previews) above the dock.
 const BAR_HEIGHT = 520
 
-let win
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json')
-const DEFAULTS = { theme: 'dark', accent: '#7cc4ff', city: '', cityLat: null, cityLon: null, reserveSpace: true, pins: null, hideTaskbar: false, taskbarRestoreTo: null, taskbarWindowHidden: false,
+const DEFAULTS = { theme: 'dark', accent: '#7cc4ff', city: '', cityLat: null, cityLon: null, reserveSpace: true, bars: 'all', pins: null, hideTaskbar: false, taskbarRestoreTo: null, taskbarWindowHidden: false,
   startAtLogin: false, style: 'islands', opacity: 70, blur: 40, uiScale: 1, reduceMotion: false, showWeather: true, showSystem: true, showMusic: true }
 
 function loadSettings() {
@@ -128,31 +132,38 @@ async function searchCities(q) {
   } catch { return [] }
 }
 
-// Windows may clamp the window into the reduced work area after we reserve space; pin it to the true screen bottom.
-function barBounds() {
-  const { bounds } = screen.getPrimaryDisplay()
-  return { x: bounds.x, y: bounds.y + bounds.height - BAR_HEIGHT, width: bounds.width, height: BAR_HEIGHT }
+// ---------- bar windows: one transparent, click-through window along the bottom of each monitor ----------
+const barWindows = new Map() // display id -> BrowserWindow
+const reserveHeightDip = () => Math.round(52 * (Number(settings.uiScale) || 1))
+const displayById = (id) => screen.getAllDisplays().find((d) => d.id === id)
+function wantedDisplays() {
+  return settings.bars === 'primary' ? [screen.getPrimaryDisplay()] : screen.getAllDisplays()
 }
-let pinTimer = null
-function pinWindow() {
-  if (!win || win.isDestroyed()) return
-  const want = barBounds(), got = win.getBounds()
-  if (got.x === want.x && got.y === want.y && got.width === want.width && got.height === want.height) return
-  win.setBounds(want)
-}
-// Windows can nudge the window several times after the work area changes, so re-check until it stops moving.
-function schedulePin() {
-  clearTimeout(pinTimer)
-  pinTimer = setTimeout(pinWindow, 120)
+function barBoundsFor(d) {
+  const b = d.bounds
+  return { x: b.x, y: b.y + b.height - BAR_HEIGHT, width: b.width, height: BAR_HEIGHT }
 }
 
-function createWindow() {
-  const { bounds } = screen.getPrimaryDisplay()
-  win = new BrowserWindow({
-    x: bounds.x,
-    y: bounds.y + bounds.height - BAR_HEIGHT,
-    width: bounds.width,
-    height: BAR_HEIGHT,
+// Windows may clamp a bar into the reduced work area after we reserve space; pin each to its true screen bottom.
+let pinTimer = null
+function pinWindows() {
+  for (const [id, w] of barWindows) {
+    const d = displayById(id)
+    if (!d || w.isDestroyed()) continue
+    const want = barBoundsFor(d), got = w.getBounds()
+    if (got.x === want.x && got.y === want.y && got.width === want.width && got.height === want.height) continue
+    w.setBounds(want)
+  }
+}
+// Windows can nudge windows several times after the work area changes, so re-check until they stop moving.
+function schedulePin() {
+  clearTimeout(pinTimer)
+  pinTimer = setTimeout(pinWindows, 120)
+}
+
+function createBarWindow(d) {
+  const w = new BrowserWindow({
+    ...barBoundsFor(d),
     frame: false,
     transparent: true,
     resizable: false,
@@ -162,11 +173,43 @@ function createWindow() {
     hasShadow: false,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true },
   })
-  win.setAlwaysOnTop(true, 'screen-saver')
-  win.setIgnoreMouseEvents(true, { forward: true })
+  w.setAlwaysOnTop(true, 'screen-saver')
+  w.setIgnoreMouseEvents(true, { forward: true })
+  w.on('move', schedulePin)
+  w.on('resize', schedulePin)
+  w.on('blur', () => { if (!w.isDestroyed()) w.webContents.send('blur') })
+  // Closing any bar (Alt+F4, taskkill) quits PrismTB so the stock taskbar comes back; syncBars closes windows quietly.
+  w.on('closed', () => { if (!w.quietClose) app.quit() })
+  if (process.env.VITE_DEV) w.loadURL('http://localhost:5173')
+  else w.loadFile(path.join(__dirname, '..', 'dist', 'index.html'))
+  return w
+}
 
-  if (process.env.VITE_DEV) win.loadURL('http://localhost:5173')
-  else win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'))
+// Make the set of bar windows match the monitors (and the "Show bar on" setting).
+function syncBars() {
+  const want = wantedDisplays(), ids = new Set(want.map((d) => d.id))
+  for (const [id, w] of [...barWindows]) {
+    if (ids.has(id) && !w.isDestroyed()) continue
+    try { appbar.release(w) } catch {}
+    w.quietClose = true
+    if (!w.isDestroyed()) w.destroy()
+    barWindows.delete(id)
+  }
+  for (const d of want) if (!barWindows.has(d.id)) barWindows.set(d.id, createBarWindow(d))
+  applyReserve()
+  pinWindows()
+  applyTaskbar()
+}
+
+function applyReserve() {
+  for (const [id, w] of barWindows) {
+    const d = displayById(id)
+    if (!d || w.isDestroyed()) continue
+    try {
+      if (settings.reserveSpace) appbar.reserve(w, d, reserveHeightDip())
+      else appbar.release(w)
+    } catch (e) { console.error('appbar failed', e.message) }
+  }
 }
 
 // ---------- app icons ----------
@@ -303,12 +346,22 @@ function applyTaskbar() {
     if (settings.taskbarRestoreTo === null && !taskbar.isAutoHide()) {
       settings.taskbarRestoreTo = false // it was NOT auto-hide before us; remember that
     }
-    settings.taskbarWindowHidden = true // marker first, so a crash right after still gets repaired on next launch
-    saveSettings(settings)
+    if (!settings.taskbarWindowHidden) { // marker first, so a crash right after still gets repaired on next launch
+      settings.taskbarWindowHidden = true
+      saveSettings(settings)
+    }
     taskbar.setAutoHide(true)
-    taskbar.setWindowsHidden(true)
+    taskbar.setHidden('primary', true)
+    // Other monitors' stock taskbars are only hidden when PrismTB draws its own bar there.
+    taskbar.setHidden('secondary', settings.bars !== 'primary')
     // Windows re-shows the taskbar after explorer restarts or when an app flashes; keep it hidden.
-    if (!taskbarWatch) taskbarWatch = setInterval(() => { try { if (!taskbarHold && taskbar.anyVisible()) taskbar.setWindowsHidden(true) } catch {} }, 1000)
+    if (!taskbarWatch) taskbarWatch = setInterval(() => {
+      try {
+        if (taskbarHold) return
+        if (taskbar.anyVisible('primary')) taskbar.setHidden('primary', true)
+        if (settings.bars !== 'primary' && taskbar.anyVisible('secondary')) taskbar.setHidden('secondary', true)
+      } catch {}
+    }, 1000)
   } catch (e) { console.error('taskbar hide failed', e.message) }
 }
 
@@ -317,24 +370,18 @@ function applyLogin() {
   try {
     app.setLoginItemSettings({
       openAtLogin: !!settings.startAtLogin,
-      path: process.execPath,
+      path: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath, // the portable build runs from a temp folder
       args: app.isPackaged ? [] : [app.getAppPath()], // dev checkouts launch electron with the project folder
     })
   } catch (e) { console.error('login item failed', e.message) }
 }
 
-function applyReserve() {
-  try {
-    if (settings.reserveSpace) appbar.reserve(win, screen.getPrimaryDisplay(), Math.round(52 * (Number(settings.uiScale) || 1)))
-    else appbar.release()
-  } catch (e) { console.error('appbar failed', e.message) }
-}
 app.whenReady().then(() => {
   settings = loadSettings()
 
-  ipcMain.on('set-ignore-mouse', (_e, ignore) => win?.setIgnoreMouseEvents(ignore, { forward: true }))
+  ipcMain.on('set-ignore-mouse', (e, ignore) => BrowserWindow.fromWebContents(e.sender)?.setIgnoreMouseEvents(ignore, { forward: true }))
   ipcMain.handle('settings:get', () => settings)
-  ipcMain.handle('settings:set', (_e, patch) => { settings = { ...settings, ...patch }; saveSettings(settings); if ('reserveSpace' in patch || 'uiScale' in patch) { applyReserve(); schedulePin() } if ('hideTaskbar' in patch) applyTaskbar(); if ('startAtLogin' in patch) applyLogin(); return settings })
+  ipcMain.handle('settings:set', (_e, patch) => { settings = { ...settings, ...patch }; saveSettings(settings); if ('bars' in patch) syncBars(); else if ('reserveSpace' in patch || 'uiScale' in patch) { applyReserve(); schedulePin() } if ('hideTaskbar' in patch) applyTaskbar(); if ('startAtLogin' in patch) applyLogin(); return settings })
   let thumbCache = { at: 0, map: {} }
   ipcMain.handle('thumbs', async (_e, ids) => {
     // Capturing every window is costly: reuse a recent capture when it already covers the request.
@@ -400,7 +447,7 @@ app.whenReady().then(() => {
   })
   // ----- system tray: volume, network, shell flyouts -----
   const runAudio = (args) => new Promise((resolve) => {
-    execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'audio.ps1'), ...args],
+    execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', unpacked(path.join(__dirname, 'audio.ps1')), ...args],
       { windowsHide: true, timeout: 10000 }, (err, out) => {
         try { resolve(JSON.parse(out.trim())) } catch { resolve(null) }
       })
@@ -429,24 +476,26 @@ app.whenReady().then(() => {
     execFile('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', ps], { windowsHide: true })
   })
   ipcMain.handle('tray:chevron', () => tray.hasChevron())
-  ipcMain.on('tray:overflow', (_e, screenX) => {
-    const d = screen.getPrimaryDisplay()
-    const sf = d.scaleFactor
+  ipcMain.on('tray:overflow', (e, screenX) => {
+    const clicked = BrowserWindow.fromWebContents(e.sender)
+    const d = clicked ? screen.getDisplayMatching(clicked.getBounds()) : screen.getPrimaryDisplay()
+    const tl = screen.dipToScreenPoint({ x: d.bounds.x, y: d.bounds.y })
+    const br = screen.dipToScreenPoint({ x: d.bounds.x + d.bounds.width, y: d.bounds.y + d.bounds.height })
+    const area = { left: tl.x, right: br.x, barTop: br.y - Math.round(reserveHeightDip() * d.scaleFactor) }
     // Windows closes its flyout if it can't take focus, so let go of the foreground first.
-    win?.blur()
-    const anchor = typeof screenX === 'number' ? Math.round(screenX * sf) : undefined
-    const widthPx = Math.round(d.bounds.width * sf)
+    clicked?.blur()
+    const anchor = typeof screenX === 'number' ? screen.dipToScreenPoint({ x: screenX, y: d.bounds.y }).x : undefined
     // Windows ignores the chevron while the taskbar window is hidden, so bring it back (it stays off-screen
     // under auto-hide) just for the flyout, then hide it again once the flyout closes.
     const hidden = settings.taskbarWindowHidden
-    if (hidden) { taskbarHold = true; try { taskbar.setWindowsHidden(false) } catch {} }
+    if (hidden) { taskbarHold = true; try { taskbar.setHidden('primary', false) } catch {} }
     const finish = () => {
       taskbarHold = false
-      try { if (settings.taskbarWindowHidden) taskbar.setWindowsHidden(true) } catch {}
+      try { if (settings.taskbarWindowHidden) taskbar.setHidden('primary', true) } catch {}
     }
     // The tray needs a moment to lay out after being un-hidden, so retry until the flyout is really open.
     const attempt = (n) => {
-      tray.showOverflow(anchor, widthPx)
+      tray.showOverflow(anchor, area)
       setTimeout(() => {
         if (!tray.overflowVisible() && n < 3) return attempt(n + 1)
         if (!hidden) return
@@ -462,24 +511,21 @@ app.whenReady().then(() => {
     }
     setTimeout(() => attempt(1), 160)
   })
-  ipcMain.on('take-focus', () => { win?.focus(); win?.webContents.focus() })
+  ipcMain.on('take-focus', (e) => { const w = BrowserWindow.fromWebContents(e.sender); w?.focus(); w?.webContents.focus() })
 
   restoreTaskbar() // repair a previous unclean exit before doing anything else
-  createWindow()
-  applyReserve()
-  applyTaskbar()
+  syncBars()
   applyLogin()
-  pinWindow()
-  win.on('move', schedulePin)
-  win.on('resize', schedulePin)
-  screen.on('display-metrics-changed', () => { applyReserve(); schedulePin() })
+  // Plugging a monitor in or out, or changing resolution, rebuilds the set of bars.
+  let displayTimer = null
+  const displaysChanged = () => { clearTimeout(displayTimer); displayTimer = setTimeout(() => { syncBars(); schedulePin() }, 300) }
+  for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(ev, displaysChanged)
   app.on('before-quit', () => { appbar.release(); restoreTaskbar() })
   app.on('will-quit', () => { appbar.release(); restoreTaskbar() })
   process.on('exit', () => { appbar.release(); restoreTaskbar() })
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { appbar.release(); restoreTaskbar(); app.exit(0) })
-  win.on('blur', () => win.webContents.send('blur'))
 
-  const push = (ch, v) => win && !win.isDestroyed() && win.webContents.send(ch, v)
+  const push = (ch, v) => barWindows.forEach((w) => { if (!w.isDestroyed()) w.webContents.send(ch, v) })
   setInterval(() => push('stats', sampleStats()), 2000)
   // Each poll spawns a helper process, so skip a tick if the last one is still running.
   const every = (ms, fn) => { let busy = false; setInterval(async () => { if (busy) return; busy = true; try { await fn() } finally { busy = false } }, ms) }
