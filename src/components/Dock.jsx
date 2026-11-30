@@ -18,7 +18,25 @@ function useExeIcon(path) {
 }
 
 // Hover card: one row per window. Click a row to bring that window forward; the X asks it to close.
-function Preview({ app, thumbs }) {
+const MicIcon = () => <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
+const HeadsetIcon = () => <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2" /><rect x="3" y="14" width="4" height="6" rx="1.5" /><rect x="17" y="14" width="4" height="6" rx="1.5" /></svg>
+
+// Discord's mute and deafen, driven by the keybinds the user set in Discord and in PrismTB settings.
+function DiscordActions({ keys, onSetup }) {
+  const muteOn = !!(keys && keys.mute), deafenOn = !!(keys && keys.deafen)
+  if (!muteOn && !deafenOn) {
+    return <button type="button" className="pv-setup" onClick={onSetup}>Set up Mute and Deafen</button>
+  }
+  return (
+    <div className="pv-actions">
+      {muteOn && <button type="button" className="pv-act" aria-label="Toggle mute" onClick={() => window.prism?.discordToggle('mute')}><MicIcon />Mute</button>}
+      {deafenOn && <button type="button" className="pv-act" aria-label="Toggle deafen" onClick={() => window.prism?.discordToggle('deafen')}><HeadsetIcon />Deafen</button>}
+    </div>
+  )
+}
+
+function Preview({ app, thumbs, discord }) {
+  const isDiscord = !!discord && app.windows.some((w) => /(^|[\\/])discord\.exe$/i.test(w.exe || ''))
   return (
     <div className="preview panel">
       {app.windows.slice(0, 4).map((w) => {
@@ -38,6 +56,7 @@ function Preview({ app, thumbs }) {
           </div>
         )
       })}
+      {isDiscord && <DiscordActions keys={discord.keys} onSetup={discord.onSetup} />}
     </div>
   )
 }
@@ -56,7 +75,7 @@ function SlotMenu({ item, index, count, onPin, onUnpin, onMove, close }) {
   )
 }
 
-function Slot({ item, sys, onClick, menu, forced }) {
+function Slot({ item, sys, onClick, menu, forced, discord }) {
   const neutral = !sys && (item.extra || item.custom)
   const icon = useExeIcon(neutral ? item.iconPath : null)
   const [thumbs, setThumbs] = useState({})
@@ -89,14 +108,14 @@ function Slot({ item, sys, onClick, menu, forced }) {
       </button>
       {!sys && <span className="pill" />}
       <div className="tip">{item.label}</div>
-      {item.running && item.windows?.length > 0 && <Preview app={item} thumbs={thumbs} />}
+      {item.running && item.windows?.length > 0 && <Preview app={item} thumbs={thumbs} discord={discord} />}
       {open && <SlotMenu item={item} index={menu.index} count={menu.count} onPin={menu.onPin} onUnpin={menu.onUnpin} onMove={menu.onMove} close={() => menu.setOpenId(null)} />}
     </div>
   )
 }
 
 // hoverId / menuId: a demo can hold a hover preview or a right-click menu open on an app (by id).
-export default function Dock({ sys, dock, onApp, onSys, onPin, onUnpin, onMove, hoverId = null, menuId = null }) {
+export default function Dock({ sys, dock, onApp, onSys, onPin, onUnpin, onMove, hoverId = null, menuId = null, discord = null }) {
   const [openId, setOpenId] = useState(menuId)
   useEffect(() => { setOpenId(menuId) }, [menuId])
 
@@ -119,12 +138,12 @@ export default function Dock({ sys, dock, onApp, onSys, onPin, onUnpin, onMove, 
       </div>
       <span className="sep" />
       <div className="group" data-group="pinned">
-        {dock.pinned.map((a, i) => <Slot key={a.id} item={a} forced={hoverId === a.id} onClick={() => onApp(a)} menu={menuFor(i, dock.pinned.length)} />)}
+        {dock.pinned.map((a, i) => <Slot key={a.id} item={a} forced={hoverId === a.id} discord={discord} onClick={() => onApp(a)} menu={menuFor(i, dock.pinned.length)} />)}
       </div>
       {dock.extras.length > 0 && <span className="sep" />}
       {dock.extras.length > 0 && (
         <div className="group" data-group="extras">
-          {dock.extras.map((a) => <Slot key={a.id} item={a} onClick={() => onApp(a)} menu={menuFor(0, 0)} />)}
+          {dock.extras.map((a) => <Slot key={a.id} item={a} discord={discord} onClick={() => onApp(a)} menu={menuFor(0, 0)} />)}
         </div>
       )}
     </nav>

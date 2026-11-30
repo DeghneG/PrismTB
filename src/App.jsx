@@ -126,7 +126,7 @@ export default function App({ embedded = false, settings: extSettings, onSetting
     <>
       <div className="strip" />
       <LeftIsland stats={stats} np={np} weather={weather} hasCity={!!settings.city} onSetup={() => setPanel('settings')} show={settings} />
-      <Dock sys={SYS} dock={dock} onApp={onApp} onSys={onSys} onPin={onPin} onUnpin={onUnpin} onMove={onMove} hoverId={forceHover ?? autoHover} menuId={forceMenu ?? null} />
+      <Dock sys={SYS} dock={dock} onApp={onApp} onSys={onSys} onPin={onPin} onUnpin={onUnpin} onMove={onMove} hoverId={forceHover ?? autoHover} menuId={forceMenu ?? null} discord={embedded ? null : { keys: settings.discordKeys, onSetup: () => setPanel('settings') }} />
       <RightIsland tray={tray} panel={panel} onPanel={toggle} onSettings={() => toggle('settings')} />
       {panel === 'settings' && <SettingsPanel embedded={embedded} settings={settings} update={update} onClose={closePanel} onResetDock={() => { update({ pins: null }); say('Dock reset to defaults') }} />}
       {panel === 'quick' && <QuickPanel tray={tray} setVolume={setVolume} setMute={setMute} />}

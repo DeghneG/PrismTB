@@ -18,6 +18,32 @@ function Choice({ label, value, options, onChange }) {
 
 const onOff = [[true, 'On'], [false, 'Off']]
 
+const keyName = (code) => (code || '').replace(/^Key/, '').replace(/^Digit/, '').replace(/^Numpad/, 'Num ').replace('Backquote', '`').replace('BracketLeft', '[').replace('BracketRight', ']')
+export const comboText = (c) => (c && c.code ? [c.ctrl && 'Ctrl', c.shift && 'Shift', c.alt && 'Alt', keyName(c.code)].filter(Boolean).join('+') : '')
+const SUPPORTED = /^(Key[A-Z]|Digit[0-9]|F([1-9]|1[0-9]|2[0-4])|Numpad[0-9]|Backquote|Minus|Equal|BracketLeft|BracketRight|Semicolon|Quote|Comma|Period|Slash|Backslash|Space)$/
+
+// Click, then press the keys. Escape cancels, Backspace clears.
+function ShortcutField({ label, value, onChange }) {
+  const [rec, setRec] = useState(false)
+  const onKeyDown = (e) => {
+    if (!rec) return
+    e.preventDefault(); e.stopPropagation()
+    if (e.key === 'Escape') return setRec(false)
+    if (e.key === 'Backspace' || e.key === 'Delete') { onChange(null); return setRec(false) }
+    if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key) || e.metaKey || !SUPPORTED.test(e.code)) return
+    onChange({ ctrl: e.ctrlKey, shift: e.shiftKey, alt: e.altKey, code: e.code })
+    setRec(false)
+  }
+  return (
+    <div className="row">
+      <span>{label}</span>
+      <button type="button" className={'seg-btn key' + (rec ? ' rec' : '')} aria-label={label} onClick={() => setRec(true)} onKeyDown={onKeyDown} onBlur={() => setRec(false)}>
+        {rec ? 'Press the keys…' : comboText(value) || 'Not set'}
+      </button>
+    </div>
+  )
+}
+
 function Slider({ label, value, min, max, unit, onChange }) {
   return (
     <div className="row">
@@ -156,6 +182,11 @@ export default function SettingsPanel({ settings, update, onClose, onResetDock, 
         <button className="seg-btn" onClick={onResetDock}>Reset to defaults</button>
       </div>
       <small className="hint-line">Right-click an app on the dock to pin, unpin or move it.</small>
+
+      <div className="group-title">Discord</div>
+      <ShortcutField label="Mute shortcut" value={settings.discordKeys?.mute} onChange={(c) => update({ discordKeys: { ...(settings.discordKeys || {}), mute: c } })} />
+      <ShortcutField label="Deafen shortcut" value={settings.discordKeys?.deafen} onChange={(c) => update({ discordKeys: { ...(settings.discordKeys || {}), deafen: c } })} />
+      <small className="hint-line">In Discord, open Settings, Keybinds, and add "Toggle Mute" and "Toggle Deafen" using these same keys. Then Discord's hover card gets Mute and Deafen buttons.</small>
 
       <div className="group-title">System</div>
       <Choice label="Start with Windows" value={!!settings.startAtLogin} options={onOff} onChange={(v) => update({ startAtLogin: v })} />

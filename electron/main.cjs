@@ -4,7 +4,7 @@ const taskbar = require('./taskbar.cjs')
 const tray = require('./tray.cjs')
 const { extractIcon } = require('./icons.cjs')
 const { fullscreenWindows, HELPER_TITLES } = require('./fullscreen.cjs')
-const { closeWindow } = require('./winctl.cjs')
+const { closeWindow, sendCombo } = require('./winctl.cjs')
 
 // Memory: run the GPU in the main process (one fewer process) and make V8 favor small heaps.
 app.commandLine.appendSwitch('in-process-gpu')
@@ -24,7 +24,7 @@ const { execFile, spawn } = require('child_process')
 const BAR_HEIGHT = 520
 
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json')
-const DEFAULTS = { theme: 'dark', accent: '#7cc4ff', city: '', cityLat: null, cityLon: null, reserveSpace: true, bars: 'all', pins: null, hideTaskbar: false, taskbarRestoreTo: null, taskbarWindowHidden: false,
+const DEFAULTS = { theme: 'dark', accent: '#7cc4ff', city: '', cityLat: null, cityLon: null, reserveSpace: true, bars: 'all', discordKeys: { mute: null, deafen: null }, pins: null, hideTaskbar: false, taskbarRestoreTo: null, taskbarWindowHidden: false,
   startAtLogin: false, style: 'islands', opacity: 70, blur: 40, uiScale: 1, reduceMotion: false, showWeather: true, showSystem: true, showMusic: true }
 
 function loadSettings() {
@@ -470,6 +470,11 @@ app.whenReady().then(() => {
   ipcMain.handle('weather', (_e, place) => sampleWeather(place))
   ipcMain.handle('geocode', (_e, q) => searchCities(q))
   ipcMain.on('focus', (_e, hwnd) => focusWindow(hwnd))
+  // Discord's own global keybinds do the work: the saved combo is pressed for you. The renderer only says which one.
+  ipcMain.on('discord:toggle', (_e, which) => {
+    if (which !== 'mute' && which !== 'deafen') return
+    sendCombo(settings.discordKeys && settings.discordKeys[which])
+  })
   ipcMain.on('window:close', (_e, hwnd) => { if (liveWindowIds.has(Number(hwnd))) closeWindow(hwnd) })
   ipcMain.on('launch', (_e, target) => {
     if (typeof target !== 'string' || !target) return
