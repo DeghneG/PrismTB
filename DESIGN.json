@@ -1,0 +1,35 @@
+{
+  "name": "PrismTB website",
+  "source": ["website/src/site.css", "website/src/Site.jsx", "src/theme.js", "src/bar.css"],
+  "inherits": "design/DESIGN-SPEC.md",
+  "tokens": {
+    "color": {
+      "wallpaper-base": "#070b1a",
+      "ink": "#ffffff",
+      "ink-dim": "rgba(255,255,255,.8)",
+      "ink-mute": "rgba(255,255,255,.64)",
+      "line": "rgba(255,255,255,.14)",
+      "on-accent": "#0b1020",
+      "accent-live": "var(--accent), written on <html> by the bar's applyLook; default #7cc4ff",
+      "accents": ["#7cc4ff", "#ff8fb1", "#9be564", "#ffb454"]
+    },
+    "type": {
+      "family": "'Segoe UI Variable','Segoe UI','Selawik',system-ui,sans-serif",
+      "h1": "clamp(52px,8.2vw,96px)/.96 700 -.035em",
+      "h2": "clamp(40px,5.2vw,72px)/1 700 -.03em",
+      "h3": "20px/1.25 600",
+      "body": "18px/1.55 400 (rows 17px)",
+      "small": "14-16px"
+    },
+    "radius": { "button": "16px", "panel": "24px", "segment": "12px", "pill": "999px" },
+    "space": { "pad": "clamp(20px,4.4vw,64px)", "section": "clamp(64px,10vh,112px)", "row": "28px" },
+    "breakpoints": ["1100px", "960px", "640px"],
+    "motion": { "accent": ".4s", "lift": ".2s", "reduced": "transitions off, scroll re-skin off, demo stats static" }
+  },
+  "relationship": {
+    "bar-writes": ["data-theme", "data-style", "data-reduce-motion", "--accent", "--glass", "--blur"],
+    "page-reads": ["--accent"],
+    "page-owns": ["--ink-dim", "--ink-mute", "--line", "--pad"]
+  },
+  "not_canonized": ["!important on lead/fine/smart text", "duplicate .s-phone-note rule", "hard-coded .s-hint offset"]
+}
