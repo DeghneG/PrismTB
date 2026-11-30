@@ -46,7 +46,12 @@ export default function App({ embedded = false, settings: extSettings, onSetting
   // Click-through: only capture the mouse while over an interactive surface.
   useEffect(() => {
     if (!window.prism) return
-    const onMove = (e) => window.prism.setIgnoreMouse(!e.target.closest('.island, .panel, .strip'))
+    // Only tell the main process when the answer changes: mouse-move fires hundreds of times a second.
+    let ignoring = null
+    const onMove = (e) => {
+      const want = !e.target.closest('.island, .panel, .strip')
+      if (want !== ignoring) { ignoring = want; window.prism.setIgnoreMouse(want) }
+    }
     window.addEventListener('mousemove', onMove)
     return () => window.removeEventListener('mousemove', onMove)
   }, [])

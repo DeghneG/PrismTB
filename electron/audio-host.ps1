@@ -1,4 +1,5 @@
-param([string]$Action = 'get', [string]$Value = '')
+# Long-lived audio helper: the C# below is compiled once, then each line on stdin is answered with one JSON line.
+# Commands: get | set <0-100> | mute <0|1>. Ends when stdin closes (PrismTB closes it after 30 s idle).
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
@@ -30,8 +31,17 @@ public class Audio {
   public static void SetMute(bool m) { Vol().SetMute(m, Guid.Empty); }
 }
 '@
-switch ($Action) {
-  'set'  { [Audio]::Set([Math]::Max(0, [Math]::Min(1, [float]$Value / 100))) }
-  'mute' { [Audio]::SetMute($Value -eq '1') }
+
+function Reply { @{ volume = [int][Math]::Round([Audio]::Get() * 100); muted = [Audio]::GetMute() } | ConvertTo-Json -Compress }
+while (($line = [Console]::In.ReadLine()) -ne $null) {
+  $p = $line.Trim() -split '\s+'
+  try {
+    switch ($p[0]) {
+      'set'  { # doubles on purpose: with whole-number arguments PowerShell picks the integer overload and rounds 0.58 up to 1
+      [Audio]::Set([Math]::Max(0.0, [Math]::Min(1.0, [double]$p[1] / 100.0))) }
+      'mute' { [Audio]::SetMute($p[1] -eq '1') }
+    }
+    [Console]::Out.WriteLine((Reply))
+  } catch { [Console]::Out.WriteLine('null') }
+  [Console]::Out.Flush()
 }
-@{ volume = [int][Math]::Round([Audio]::Get() * 100); muted = [Audio]::GetMute() } | ConvertTo-Json -Compress

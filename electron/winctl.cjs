@@ -12,6 +12,33 @@ function closeWindow(hwnd) {
   return PostMessageW(h, WM_CLOSE, 0, 0)
 }
 
+// ---- bring a window to the front (what clicking a taskbar button does) ----
+const kernel32 = koffi.load('kernel32.dll')
+const IsIconic = user32.func('bool __stdcall IsIconic(uintptr_t h)')
+const ShowWindow = user32.func('bool __stdcall ShowWindow(uintptr_t h, int cmd)')
+const SetForegroundWindow = user32.func('bool __stdcall SetForegroundWindow(uintptr_t h)')
+const BringWindowToTop = user32.func('bool __stdcall BringWindowToTop(uintptr_t h)')
+const GetForegroundWindow = user32.func('uintptr_t __stdcall GetForegroundWindow()')
+const GetWindowThreadProcessId = user32.func('uint32 __stdcall GetWindowThreadProcessId(uintptr_t h, _Out_ uint32 *pid)')
+const AttachThreadInput = user32.func('bool __stdcall AttachThreadInput(uint32 from, uint32 to, bool attach)')
+const GetCurrentThreadId = kernel32.func('uint32 __stdcall GetCurrentThreadId()')
+const SW_RESTORE = 9
+
+// Windows only lets the foreground program hand focus over, so briefly share its input queue first.
+function focusWindow(hwnd) {
+  const h = Number(hwnd)
+  if (!Number.isFinite(h) || !h || !IsWindow(h)) return false
+  if (IsIconic(h)) ShowWindow(h, SW_RESTORE)
+  const fg = GetForegroundWindow()
+  const fgThread = fg ? GetWindowThreadProcessId(fg, [0]) : 0
+  const me = GetCurrentThreadId()
+  const attached = !!fgThread && fgThread !== me && AttachThreadInput(me, fgThread, true)
+  BringWindowToTop(h)
+  const ok = SetForegroundWindow(h)
+  if (attached) AttachThreadInput(me, fgThread, false)
+  return ok
+}
+
 // ---- keyboard shortcuts (for Discord's Toggle Mute / Toggle Deafen keybinds) ----
 const keybd_event = user32.func('void __stdcall keybd_event(uint8 vk, uint8 scan, uint32 flags, uintptr_t extra)')
 const KEYUP = 0x0002
@@ -45,4 +72,13 @@ function sendCombo(c) {
   return true
 }
 
-module.exports = { closeWindow, codeToVk, validCombo, sendCombo }
+// Win + one key, for Windows' own panels (A = quick settings, N = notification centre).
+const VK_LWIN = 0x5b
+function pressWinKey(vk) {
+  keybd_event(VK_LWIN, 0, 0, 0)
+  keybd_event(vk, 0, 0, 0)
+  keybd_event(vk, 0, KEYUP, 0)
+  keybd_event(VK_LWIN, 0, KEYUP, 0)
+}
+
+module.exports = { closeWindow, focusWindow, pressWinKey, codeToVk, validCombo, sendCombo }

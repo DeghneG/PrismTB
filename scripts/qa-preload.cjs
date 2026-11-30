@@ -1,13 +1,14 @@
 // QA stub: a fake window.prism that records every call, so buttons can be tested without side effects.
 const { contextBridge } = require('electron')
 const calls = []
+const ignoreCalls = []
 const subs = {}
 const rec = (name, ret) => (...a) => { calls.push([name, ...a]); return ret === undefined ? undefined : (typeof ret === 'function' ? ret(...a) : ret) }
 const sub = (ch) => (cb) => { (subs[ch] ||= []).push(cb); return () => {} }
 const apps = ['Calculator', 'Google Chrome', 'Notepad', 'Paint', 'Spotify', 'Visual Studio Code', 'Word', 'Excel'].map((n) => ({ name: n, path: 'C:/fake/' + n + '.lnk' }))
 let settings = { theme: 'dark', accent: '#7cc4ff', city: '', reserveSpace: true, bars: 'all', discordKeys: { mute: null, deafen: null }, hideTaskbar: false, startAtLogin: false, style: 'islands', opacity: 70, blur: 40, uiScale: 1, reduceMotion: false, showWeather: true, showSystem: true, showMusic: true }
 contextBridge.exposeInMainWorld('prism', {
-  setIgnoreMouse: () => {},
+  setIgnoreMouse: (v) => { ignoreCalls.push(v) },
   getSettings: () => Promise.resolve(settings),
   setSettings: (p) => { calls.push(['setSettings', p]); settings = { ...settings, ...p }; return Promise.resolve(settings) },
   searchCities: (q) => { calls.push(['searchCities', q]); const all = [{ name: 'Manila', region: 'Metro Manila', country: 'Philippines', lat: 14.6, lon: 121 }, { name: 'Manchester', region: 'England', country: 'United Kingdom', lat: 53.5, lon: -2.2 }, { name: 'Mandaluyong', region: 'Metro Manila', country: 'Philippines', lat: 14.58, lon: 121.03 }]; return Promise.resolve(all.filter((c) => c.name.toLowerCase().startsWith(String(q).toLowerCase()))) },
@@ -27,6 +28,6 @@ contextBridge.exposeInMainWorld('prism', {
   onBlur: sub('blur'), onStats: sub('stats'), onWindows: sub('windows'), onNowPlaying: sub('nowplaying'),
 })
 contextBridge.exposeInMainWorld('__qa', {
-  calls: () => JSON.stringify(calls), clear: () => { calls.length = 0 },
+  ignoreCalls: () => JSON.stringify(ignoreCalls), calls: () => JSON.stringify(calls), clear: () => { calls.length = 0 },
   emit: (ch, v) => { const errs = []; (subs[ch] || []).forEach((cb) => { try { cb(v) } catch (e) { errs.push(String(e && e.message)) } }); return errs.join('|') },
 })

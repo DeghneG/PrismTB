@@ -4,7 +4,7 @@ const taskbar = require('./taskbar.cjs')
 const tray = require('./tray.cjs')
 const { extractIcon } = require('./icons.cjs')
 const { fullscreenWindows, HELPER_TITLES } = require('./fullscreen.cjs')
-const { closeWindow, sendCombo } = require('./winctl.cjs')
+const { closeWindow, focusWindow, pressWinKey, sendCombo } = require('./winctl.cjs')
 
 // Memory: run the GPU in the main process (one fewer process) and make V8 favor small heaps.
 app.commandLine.appendSwitch('in-process-gpu')
@@ -80,13 +80,6 @@ list.forEach((w) => w.owner?.path && knownExes.add(w.owner.path))
   } catch (e) {
     return { windows: [], activeId: null }
   }
-}
-
-function focusWindow(hwnd) {
-  const n = Number(hwnd)
-  if (!Number.isFinite(n)) return
-  const ps = `Add-Type -Name W -Namespace P -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h,int c); [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);'; $h=[IntPtr]${n}; if([P.W]::IsIconic($h)){[P.W]::ShowWindow($h,9)|Out-Null}; [P.W]::SetForegroundWindow($h)|Out-Null`
-  execFile('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', ps], { windowsHide: true })
 }
 
 // ---------- now playing (Windows media session) ----------
@@ -533,12 +526,34 @@ app.whenReady().then(() => {
     if (c) spawn(c[0], c[1], { detached: true, stdio: 'ignore', windowsHide: true }).unref()
   })
   // ----- system tray: volume, network, shell flyouts -----
+  // Volume goes through one helper process that stays up while you are using the sliders (about 30 s), then exits.
+  let audioHost = null, audioQueue = [], audioIdle = null
+  const stopAudioHost = () => { clearTimeout(audioIdle); try { audioHost?.stdin.end() } catch {} ; audioHost = null }
+  const startAudioHost = () => {
+    const child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', unpacked(path.join(__dirname, 'audio-host.ps1'))], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] })
+    let buf = ''
+    child.stdout.setEncoding('utf8')
+    child.stdout.on('data', (d) => {
+      buf += d
+      let i
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1)
+        const next = audioQueue.shift()
+        if (next) { clearTimeout(next.t); try { next.resolve(JSON.parse(line)) } catch { next.resolve(null) } }
+      }
+    })
+    const gone = () => { if (audioHost === child) audioHost = null; audioQueue.splice(0).forEach((q) => { clearTimeout(q.t); q.resolve(null) }) }
+    child.on('exit', gone); child.on('error', gone)
+    return child
+  }
   const runAudio = (args) => new Promise((resolve) => {
-    execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', unpacked(path.join(__dirname, 'audio.ps1')), ...args],
-      { windowsHide: true, timeout: 10000 }, (err, out) => {
-        try { resolve(JSON.parse(out.trim())) } catch { resolve(null) }
-      })
+    audioHost ??= startAudioHost()
+    const item = { resolve, t: setTimeout(() => { audioQueue = audioQueue.filter((q) => q !== item); resolve(null); stopAudioHost() }, 8000) }
+    audioQueue.push(item)
+    try { audioHost.stdin.write(args.join(' ') + '\n') } catch { audioQueue = audioQueue.filter((q) => q !== item); clearTimeout(item.t); resolve(null) }
+    clearTimeout(audioIdle); audioIdle = setTimeout(stopAudioHost, 30000)
   })
+  app.on('before-quit', stopAudioHost)
   ipcMain.handle('battery:present', () => new Promise((resolve) => {
     execFile('powershell.exe', ['-NoProfile', '-Command', '(Get-CimInstance Win32_Battery | Measure-Object).Count'],
       { windowsHide: true, timeout: 8000 }, (err, out) => resolve(!err && Number(out.trim()) > 0))
@@ -556,11 +571,10 @@ app.whenReady().then(() => {
     })
   }))
   // Win+A (quick settings) / Win+N (notification center) via synthesized key events.
+  // Win+A (quick settings) / Win+N (notification center): pressed directly, no helper process.
   ipcMain.on('shell-key', (_e, which) => {
     const key = { quick: 0x41, notifications: 0x4e }[which]
-    if (!key) return
-    const ps = `Add-Type -Name K -Namespace P -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte a,byte b,uint c,int d);'; [P.K]::keybd_event(0x5B,0,0,0); [P.K]::keybd_event(${key},0,0,0); [P.K]::keybd_event(${key},0,2,0); [P.K]::keybd_event(0x5B,0,2,0)`
-    execFile('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', ps], { windowsHide: true })
+    if (key) pressWinKey(key)
   })
   ipcMain.handle('tray:chevron', () => tray.hasChevron())
   ipcMain.on('tray:overflow', (e, screenX) => {
@@ -618,7 +632,7 @@ app.whenReady().then(() => {
   // Each poll spawns a helper process, so skip a tick if the last one is still running.
   const every = (ms, fn) => { let busy = false; setInterval(async () => { if (busy) return; busy = true; try { await fn() } finally { busy = false } }, ms) }
   every(2000, async () => push('windows', await sampleWindows()))
-  every(8000, async () => push('nowplaying', await sampleNowPlaying()))
+  every(15000, async () => push('nowplaying', await sampleNowPlaying())) // each check starts PowerShell, so keep it infrequent
 })
 
 // Whitelisted launch commands, keyed by pinned app id.
