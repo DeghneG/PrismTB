@@ -1,0 +1,34 @@
+const { contextBridge, ipcRenderer } = require('electron')
+
+const sub = (channel) => (cb) => {
+  const h = (_e, v) => cb(v)
+  ipcRenderer.on(channel, h)
+  return () => ipcRenderer.removeListener(channel, h)
+}
+
+contextBridge.exposeInMainWorld('prism', {
+  setIgnoreMouse: (ignore) => ipcRenderer.send('set-ignore-mouse', ignore),
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+  setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),
+  getWeather: (city) => ipcRenderer.invoke('weather', city),
+  focus: (hwnd) => ipcRenderer.send('focus', hwnd),
+  launch: (id) => ipcRenderer.send('launch', id),
+  quit: () => ipcRenderer.send('quit'),
+  listApps: () => ipcRenderer.invoke('apps:list'),
+  appIcon: (p) => ipcRenderer.invoke('apps:icon', p),
+  openApp: (p) => ipcRenderer.send('apps:open', p),
+  webSearch: (q) => ipcRenderer.send('web-search', q),
+  power: (a) => ipcRenderer.send('power', a),
+  takeFocus: () => ipcRenderer.send('take-focus'),
+  getThumbs: (ids) => ipcRenderer.invoke('thumbs', ids),
+  hasBattery: () => ipcRenderer.invoke('battery:present'),
+  getAudio: () => ipcRenderer.invoke('audio:get'),
+  setVolume: (v) => ipcRenderer.invoke('audio:set', v),
+  setMute: (m) => ipcRenderer.invoke('audio:mute', m),
+  getNet: () => ipcRenderer.invoke('net:get'),
+  shellKey: (w) => ipcRenderer.send('shell-key', w),
+  onBlur: sub('blur'),
+  onStats: sub('stats'),
+  onWindows: sub('windows'),
+  onNowPlaying: sub('nowplaying'),
+})

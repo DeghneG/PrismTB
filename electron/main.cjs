@@ -1,0 +1,275 @@
+const { app, BrowserWindow, screen, ipcMain, shell, desktopCapturer } = require('electron')
+const appbar = require('./appbar.cjs')
+const path = require('path')
+const fs = require('fs')
+const os = require('os')
+const { execFile, spawn } = require('child_process')
+
+// One full-width transparent window along the bottom; empty areas are click-through.
+// Tall enough to host popups (settings, start menu, previews) above the dock.
+const BAR_HEIGHT = 460
+
+let win
+const settingsFile = () => path.join(app.getPath('userData'), 'settings.json')
+const DEFAULTS = { theme: 'dark', accent: '#7cc4ff', city: '', reserveSpace: true }
+
+function loadSettings() {
+  try { return { ...DEFAULTS, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) } }
+  catch { return { ...DEFAULTS } }
+}
+function saveSettings(s) {
+  try { fs.mkdirSync(path.dirname(settingsFile()), { recursive: true }); fs.writeFileSync(settingsFile(), JSON.stringify(s, null, 2)) } catch {}
+}
+
+// ---------- system stats ----------
+let lastCpu = os.cpus()
+function sampleStats() {
+  const cur = os.cpus()
+  let idle = 0, total = 0
+  cur.forEach((c, i) => {
+    const p = lastCpu[i]
+    for (const k in c.times) total += c.times[k] - p.times[k]
+    idle += c.times.idle - p.times.idle
+  })
+  lastCpu = cur
+  const cpu = total ? Math.round((1 - idle / total) * 100) : 0
+  const ram = Math.round((1 - os.freemem() / os.totalmem()) * 100)
+  return { cpu, ram }
+}
+
+// ---------- running windows ----------
+let getWindows
+async function sampleWindows() {
+  try {
+    getWindows ??= await import('get-windows')
+    const [list, active] = await Promise.all([getWindows.openWindows(), getWindows.activeWindow()])
+    const ownPid = process.pid
+    return {
+      windows: list
+        .filter((w) => w.owner?.path && w.owner.processId !== ownPid)
+        .map((w) => ({ id: w.id, title: w.title, name: w.owner.name, exe: w.owner.path })),
+      activeId: active?.id ?? null,
+    }
+  } catch (e) {
+    return { windows: [], activeId: null }
+  }
+}
+
+function focusWindow(hwnd) {
+  const n = Number(hwnd)
+  if (!Number.isFinite(n)) return
+  const ps = `Add-Type -Name W -Namespace P -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h,int c); [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);'; $h=[IntPtr]${n}; if([P.W]::IsIconic($h)){[P.W]::ShowWindow($h,9)|Out-Null}; [P.W]::SetForegroundWindow($h)|Out-Null`
+  execFile('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', ps], { windowsHide: true })
+}
+
+// ---------- now playing (Windows media session) ----------
+const NP_SCRIPT = `
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation\`1' })[0]
+function Await($op, $t) { $m = $asTask.MakeGenericMethod($t); $x = $m.Invoke($null, @($op)); $x.Wait(-1) | Out-Null; $x.Result }
+[void][Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]
+$mgr = Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
+$s = $mgr.GetCurrentSession()
+if ($null -eq $s) { '{}'; exit }
+$p = Await ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+$st = $s.GetPlaybackInfo().PlaybackStatus.ToString()
+@{ title = $p.Title; artist = $p.Artist; status = $st } | ConvertTo-Json -Compress
+`
+function sampleNowPlaying() {
+  return new Promise((resolve) => {
+    execFile('powershell.exe', ['-NoProfile', '-Command', NP_SCRIPT], { windowsHide: true, timeout: 8000 }, (err, out) => {
+      if (err) return resolve(null)
+      try { resolve(JSON.parse(out.trim() || '{}')) } catch { resolve(null) }
+    })
+  })
+}
+
+// ---------- weather (Open-Meteo, only queried with the city the user typed) ----------
+const WMO = (c) => c === 0 ? 'Clear' : c <= 2 ? 'Partly cloudy' : c === 3 ? 'Overcast' : c <= 48 ? 'Fog' : c <= 57 ? 'Drizzle' : c <= 67 ? 'Rain' : c <= 77 ? 'Snow' : c <= 82 ? 'Showers' : 'Storm'
+let geoCache = {}
+async function sampleWeather(city) {
+  if (!city) return null
+  try {
+    if (!geoCache[city]) {
+      const g = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&name=${encodeURIComponent(city)}`)).json()
+      if (!g.results?.length) return { error: 'City not found' }
+      geoCache[city] = g.results[0]
+    }
+    const { latitude, longitude, name } = geoCache[city]
+    const w = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,weather_code`)).json()
+    return { temp: Math.round(w.current.temperature_2m), text: WMO(w.current.weather_code), city: name }
+  } catch { return { error: 'Offline' } }
+}
+
+function createWindow() {
+  const { bounds } = screen.getPrimaryDisplay()
+  win = new BrowserWindow({
+    x: bounds.x,
+    y: bounds.y + bounds.height - BAR_HEIGHT,
+    width: bounds.width,
+    height: BAR_HEIGHT,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    movable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    hasShadow: false,
+    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true },
+  })
+  win.setAlwaysOnTop(true, 'screen-saver')
+  win.setIgnoreMouseEvents(true, { forward: true })
+
+  if (process.env.VITE_DEV) win.loadURL('http://localhost:5173')
+  else win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'))
+}
+
+// ---------- installed apps (Start Menu shortcuts) ----------
+const knownApps = new Set()
+let appsCache = null
+function walk(dir, out) {
+  let entries
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }) } catch { return }
+  for (const e of entries) {
+    const p = path.join(dir, e.name)
+    if (e.isDirectory()) walk(p, out)
+    else if (e.name.toLowerCase().endsWith('.lnk')) out.push(p)
+  }
+}
+function scanApps() {
+  if (appsCache) return appsCache
+  const roots = [
+    path.join(process.env.ProgramData || 'C:\\ProgramData', 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
+    path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
+  ]
+  const files = []
+  roots.forEach((r) => walk(r, files))
+  const byName = new Map()
+  for (const p of files) {
+    const name = path.basename(p, '.lnk')
+    if (name.startsWith('.') || /uninstall|readme|help|documentation|license/i.test(name)) continue
+    if (!byName.has(name.toLowerCase())) byName.set(name.toLowerCase(), { name, path: p })
+  }
+  appsCache = [...byName.values()].sort((a, b) => a.name.localeCompare(b.name))
+  appsCache.forEach((a) => knownApps.add(a.path))
+  return appsCache
+}
+
+if (!app.requestSingleInstanceLock()) app.quit()
+
+let settings
+function applyReserve() {
+  try {
+    if (settings.reserveSpace) appbar.reserve(win, screen.getPrimaryDisplay(), 80)
+    else appbar.release()
+  } catch (e) { console.error('appbar failed', e.message) }
+}
+app.whenReady().then(() => {
+  settings = loadSettings()
+
+  ipcMain.on('set-ignore-mouse', (_e, ignore) => win?.setIgnoreMouseEvents(ignore, { forward: true }))
+  ipcMain.handle('settings:get', () => settings)
+  ipcMain.handle('settings:set', (_e, patch) => { settings = { ...settings, ...patch }; saveSettings(settings); if ('reserveSpace' in patch) applyReserve(); return settings })
+  ipcMain.handle('thumbs', async (_e, ids) => {
+    try {
+      const want = new Set((Array.isArray(ids) ? ids : []).map((i) => 'window:' + Number(i) + ':0'))
+      const srcs = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 352, height: 212 }, fetchWindowIcons: false })
+      const out = {}
+      for (const sr of srcs) if (want.has(sr.id) && !sr.thumbnail.isEmpty()) out[Number(sr.id.split(':')[1])] = sr.thumbnail.toDataURL()
+      return out
+    } catch { return {} }
+  })
+  ipcMain.handle('weather', (_e, city) => sampleWeather(city))
+  ipcMain.on('focus', (_e, hwnd) => focusWindow(hwnd))
+  ipcMain.on('launch', (_e, target) => {
+    if (typeof target !== 'string' || !target) return
+    // Only launch from the fixed launcher map defined below.
+    const cmd = LAUNCHERS[target]
+    if (cmd) spawn('cmd.exe', ['/c', 'start', '', ...cmd], { detached: true, stdio: 'ignore', windowsHide: true }).unref()
+  })
+  ipcMain.on('quit', () => app.quit())
+
+  // ----- Start menu / search -----
+  ipcMain.handle('apps:list', () => scanApps())
+  ipcMain.handle('apps:icon', async (_e, p) => {
+    if (!knownApps.has(p)) return null
+    try { return (await app.getFileIcon(p, { size: 'normal' })).toDataURL() } catch { return null }
+  })
+  ipcMain.on('apps:open', (_e, p) => { if (knownApps.has(p)) shell.openPath(p) })
+  ipcMain.on('web-search', (_e, q) => {
+    if (typeof q === 'string' && q.trim()) shell.openExternal('https://www.bing.com/search?q=' + encodeURIComponent(q.trim().slice(0, 300)))
+  })
+  ipcMain.on('power', (_e, action) => {
+    const cmds = {
+      lock: ['rundll32.exe', ['user32.dll,LockWorkStation']],
+      sleep: ['rundll32.exe', ['powrprof.dll,SetSuspendState', '0,1,0']],
+      restart: ['shutdown.exe', ['/r', '/t', '0']],
+      shutdown: ['shutdown.exe', ['/s', '/t', '0']],
+    }
+    const c = cmds[action]
+    if (c) spawn(c[0], c[1], { detached: true, stdio: 'ignore', windowsHide: true }).unref()
+  })
+  // ----- system tray: volume, network, shell flyouts -----
+  const runAudio = (args) => new Promise((resolve) => {
+    execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'audio.ps1'), ...args],
+      { windowsHide: true, timeout: 10000 }, (err, out) => {
+        try { resolve(JSON.parse(out.trim())) } catch { resolve(null) }
+      })
+  })
+  ipcMain.handle('battery:present', () => new Promise((resolve) => {
+    execFile('powershell.exe', ['-NoProfile', '-Command', '(Get-CimInstance Win32_Battery | Measure-Object).Count'],
+      { windowsHide: true, timeout: 8000 }, (err, out) => resolve(!err && Number(out.trim()) > 0))
+  }))
+  ipcMain.handle('audio:get', () => runAudio(['get']))
+  ipcMain.handle('audio:set', (_e, v) => runAudio(['set', String(Math.max(0, Math.min(100, Math.round(Number(v) || 0))))]))
+  ipcMain.handle('audio:mute', (_e, m) => runAudio(['mute', m ? '1' : '0']))
+  ipcMain.handle('net:get', () => new Promise((resolve) => {
+    const nets = Object.values(os.networkInterfaces()).flat().filter((n) => n && n.family === 'IPv4' && !n.internal)
+    const connected = nets.length > 0
+    execFile('netsh', ['wlan', 'show', 'interfaces'], { windowsHide: true, timeout: 4000 }, (err, out) => {
+      const m = !err && /^\s*SSID\s*:\s*(.+)$/m.exec(out || '')
+      if (m) return resolve({ type: 'wifi', name: m[1].trim(), connected })
+      resolve({ type: connected ? 'ethernet' : 'none', name: connected ? 'Ethernet' : 'Not connected', connected })
+    })
+  }))
+  // Win+A (quick settings) / Win+N (notification center) via synthesized key events.
+  ipcMain.on('shell-key', (_e, which) => {
+    const key = { quick: 0x41, notifications: 0x4e }[which]
+    if (!key) return
+    const ps = `Add-Type -Name K -Namespace P -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte a,byte b,uint c,int d);'; [P.K]::keybd_event(0x5B,0,0,0); [P.K]::keybd_event(${key},0,0,0); [P.K]::keybd_event(${key},0,2,0); [P.K]::keybd_event(0x5B,0,2,0)`
+    execFile('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', ps], { windowsHide: true })
+  })
+  ipcMain.on('take-focus', () => { win?.focus(); win?.webContents.focus() })
+
+  createWindow()
+  applyReserve()
+  app.on('before-quit', () => appbar.release())
+  app.on('will-quit', () => appbar.release())
+  process.on('exit', () => appbar.release())
+  for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { appbar.release(); app.exit(0) })
+  win.on('blur', () => win.webContents.send('blur'))
+
+  const push = (ch, v) => win && !win.isDestroyed() && win.webContents.send(ch, v)
+  setInterval(() => push('stats', sampleStats()), 2000)
+  const pollWin = async () => push('windows', await sampleWindows())
+  setInterval(pollWin, 1500)
+  const pollNp = async () => push('nowplaying', await sampleNowPlaying())
+  setInterval(pollNp, 4000)
+})
+
+// Whitelisted launch commands, keyed by pinned app id.
+const LAUNCHERS = {
+  explorer: ['explorer.exe'],
+  browser: ['microsoft-edge:'],
+  code: ['code'],
+  design: ['figma:'],
+  terminal: ['wt.exe'],
+  music: ['spotify:'],
+  settings: ['ms-settings:'],
+  start: ['explorer.exe', 'shell:AppsFolder'],
+  search: ['search-ms:'],
+  taskview: ['explorer.exe', 'shell:::{3080F90E-D7AD-11D9-BD98-0000947B0257}'],
+  widgets: ['ms-widgets:'],
+}
+
+app.on('window-all-closed', () => app.quit())

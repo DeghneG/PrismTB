@@ -1,0 +1,42 @@
+function Ring({ value, label }) {
+  const r = 11, c = 2 * Math.PI * r
+  return (
+    <svg width="30" height="30" viewBox="0 0 30 30" aria-label={`${label} ${value}%`}>
+      <circle cx="15" cy="15" r={r} fill="none" stroke="var(--hair)" strokeWidth="3" />
+      <circle
+        cx="15" cy="15" r={r} fill="none" stroke="var(--accent-ink)" strokeWidth="3" strokeLinecap="round"
+        strokeDasharray={c} strokeDashoffset={c * (1 - value / 100)} transform="rotate(-90 15 15)"
+        style={{ transition: 'stroke-dashoffset .6s ease' }}
+      />
+    </svg>
+  )
+}
+
+export default function LeftIsland({ stats, np, weather, hasCity, onSetup }) {
+  const playing = np?.status === 'Playing'
+  const track = np?.title ? `${np.title}${np.artist ? ' · ' + np.artist : ''}` : null
+  return (
+    <div className="island side left">
+      {weather && !weather.error ? (
+        <button className="chip" aria-label="Weather" onClick={onSetup}>
+          <span><b>{weather.temp}°C</b><small>{weather.text}</small></span>
+        </button>
+      ) : (
+        <button className="chip" aria-label="Weather" onClick={onSetup}>
+          <span><b>--°</b><small>{hasCity ? weather?.error || 'Loading…' : 'Set city'}</small></span>
+        </button>
+      )}
+      <span className="sep tight" />
+      <button className="chip" aria-label="System monitor">
+        <Ring value={stats.cpu} label="CPU" />
+        <Ring value={stats.ram} label="RAM" />
+        <span><small>CPU {stats.cpu}%</small><small>RAM {stats.ram}%</small></span>
+      </button>
+      <span className="sep tight" />
+      <button className="chip np" aria-label="Now playing">
+        <span className={'eq' + (playing ? '' : ' paused')}><i /><i /><i /></span>
+        {track && <span className="np-text">{track}</span>}
+      </button>
+    </div>
+  )
+}

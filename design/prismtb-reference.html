@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PrismTB reference</title>
+<style>
+:root{--accent:#7cc4ff;--fg:#fff;--dim:rgba(255,255,255,.78);--hair:rgba(255,255,255,.12)}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;overflow:hidden;position:relative;background:#070b1a;font-family:'Segoe UI Variable','Segoe UI',Inter,system-ui,sans-serif;color:var(--fg)}
+.orb{position:absolute;border-radius:50%;filter:blur(90px);opacity:.7}
+.island{position:absolute;display:flex;align-items:center;border-radius:18px;background:linear-gradient(180deg,rgba(48,54,76,.6),rgba(22,26,42,.7));backdrop-filter:blur(40px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 1px rgba(255,255,255,.07),0 24px 56px -12px rgba(0,0,0,.65),0 2px 8px rgba(0,0,0,.35)}
+.side{bottom:15px;height:48px;padding:0 8px;gap:4px}
+.left{left:14px}.right{right:14px}
+.dock{left:50%;bottom:12px;transform:translateX(-50%);height:54px;padding:0 10px;border-radius:19px}
+.group{display:flex;align-items:center;gap:4px}
+.sep{width:1px;height:28px;margin:0 9px;background:var(--hair)}
+.chip{display:flex;align-items:center;gap:9px;height:36px;padding:0 10px;border:0;border-radius:12px;background:transparent;color:var(--fg);font:inherit;cursor:pointer}
+.chip:hover{background:rgba(127,127,127,.2)}
+.chip small{display:block;font-size:11px;color:var(--dim);line-height:1.3}
+.chip b{font-size:13px}
+.slot{position:relative;width:40px;height:40px;display:flex;align-items:center;justify-content:center}
+.tb-btn{position:relative;width:36px;height:36px;padding:0;border:0;border-radius:11px;overflow:hidden;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#fff;background:linear-gradient(160deg,var(--g1),var(--g2));box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -1px 0 rgba(0,0,0,.2),0 6px 14px -5px rgba(0,0,0,.55);transition:transform .24s cubic-bezier(.3,1.7,.5,1)}
+.tb-btn::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,0) 55%)}
+.tb-btn.sys{background:none;box-shadow:none}
+.tb-btn.sys::after{display:none}
+.tb-btn.active{box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -1px 0 rgba(0,0,0,.2),0 6px 14px -5px rgba(0,0,0,.55),0 0 22px -3px var(--g2)}
+.tb-btn svg{position:relative;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.slot:hover .tb-btn,.slot:focus-within .tb-btn{transform:translateY(-6px) scale(1.18)}
+.slot:hover + .slot .tb-btn,.slot:has(+ .slot:hover) .tb-btn{transform:translateY(-3px) scale(1.09)}
+.slot:active .tb-btn{transform:translateY(-2px) scale(.96)}
+.pill{position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);height:4px;width:6px;border-radius:2px;background:var(--dim);transition:width .25s;display:none}
+.slot.open .pill{display:block}
+.slot.active .pill{width:18px;background:var(--accent);box-shadow:0 0 10px var(--accent)}
+.tip{position:absolute;bottom:calc(100% + 18px);left:50%;transform:translateX(-50%) translateY(6px);padding:6px 11px;border-radius:9px;font-size:12px;white-space:nowrap;background:rgba(24,28,44,.92);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),0 14px 34px -8px rgba(0,0,0,.6);opacity:0;pointer-events:none;transition:opacity .16s,transform .2s}
+.slot:hover .tip,.slot:focus-within .tip{opacity:1;transform:translateX(-50%) translateY(0)}
+.tb-btn:focus-visible,.chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.eq{display:flex;align-items:center;gap:2px;height:16px;color:var(--accent)}
+.eq i{display:block;width:3px;border-radius:2px;background:currentColor;animation:eq 1s ease-in-out infinite}
+.eq i:nth-child(2){animation-delay:.2s}.eq i:nth-child(3){animation-delay:.4s}
+@keyframes eq{0%,100%{height:5px}50%{height:15px}}
+@media (prefers-reduced-motion:reduce){.eq i{animation:none;height:10px}.tb-btn{transition:none}}
+</style>
+</head>
+<body>
+<div class="orb" style="left:-120px;top:-100px;width:520px;height:520px;background:#2a5bff"></div>
+<div class="orb" style="right:-80px;top:120px;width:560px;height:560px;background:#9a3ffc"></div>
+<div class="orb" style="left:30%;bottom:-260px;width:900px;height:420px;background:#19c3d8;opacity:.5"></div>
+
+<div class="island side left">
+  <button class="chip" aria-label="Weather"><span><b>31&deg;C</b><small>Mostly sunny</small></span></button>
+  <span class="sep" style="margin:0"></span>
+  <button class="chip" aria-label="System monitor"><span><small>CPU 28%</small><small>RAM 54%</small></span></button>
+  <span class="sep" style="margin:0"></span>
+  <button class="chip" aria-label="Now playing"><span class="eq"><i></i><i></i><i></i></span></button>
+</div>
+
+<nav class="island dock" id="dock" aria-label="PrismTB dock">
+  <div class="group" id="sys"></div>
+  <span class="sep"></span>
+  <div class="group" id="apps"></div>
+</nav>
+
+<div class="island side right">
+  <button class="chip" aria-label="Network, volume and battery">Wi-Fi &middot; Vol &middot; Batt</button>
+  <span class="sep" style="margin:0"></span>
+  <button class="chip" aria-label="Date and time" style="flex-direction:column;align-items:flex-end;gap:0"><b>11:37 AM</b><small>Mon, Nov 30</small></button>
+</div>
+
+<script>
+// Icon paths (24x24 viewBox, stroke icons). Swap for @fluentui/react-icons in the real build.
+const SYS = [
+  {id:'start',label:'Start',d:'M3.5 3.5h8v8h-8zM12.5 3.5h8v8h-8zM3.5 12.5h8v8h-8zM12.5 12.5h8v8h-8z',fill:true},
+  {id:'search',label:'Search',d:'M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM21 21l-5-5'},
+  {id:'taskview',label:'Task View',d:'M3 5h13v11H3zM8 19h13V9'},
+  {id:'widgets',label:'Widgets',d:'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5'}
+];
+const APPS = [
+  {id:'explorer',label:'File Explorer',g1:'#fde68a',g2:'#f59e0b',d:'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'},
+  {id:'browser',label:'Browser',g1:'#5eead4',g2:'#0284c7',d:'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z'},
+  {id:'code',label:'Code Editor',g1:'#7aa2ff',g2:'#2a3fd6',d:'M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16'},
+  {id:'design',label:'Design',g1:'#d8b4fe',g2:'#7c3aed',d:'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z'},
+  {id:'terminal',label:'Terminal',g1:'#52525b',g2:'#18181b',d:'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM7 10l3 2-3 2M12 15h4'},
+  {id:'music',label:'Music',g1:'#86efac',g2:'#16a34a',d:'M9 18V6l11-2v12M9 18a3 3 0 1 1-6 0a3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0a3 3 0 0 1 6 0z'},
+  {id:'settings',label:'Settings',g1:'#cbd5e1',g2:'#475569',d:'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4'}
+];
+const open = new Set(['explorer','browser','code','design','music']);
+let active = 'code';
+
+function slot(a, sys){
+  const s = document.createElement('div');
+  s.className = 'slot' + (open.has(a.id) ? ' open' : '') + (a.id === active ? ' active' : '');
+  const style = sys ? '' : `--g1:${a.g1};--g2:${a.g2}`;
+  s.innerHTML = `<button class="tb-btn${sys?' sys':''}${a.id===active?' active':''}" style="${style}" aria-label="${a.label}">
+    <svg viewBox="0 0 24 24" ${a.fill?'style="fill:var(--accent);stroke:none;filter:drop-shadow(0 0 7px var(--accent))"':''}><path d="${a.d}"/></svg></button>
+    ${sys?'':'<span class="pill"></span>'}<div class="tip">${a.label}</div>`;
+  if(!sys) s.querySelector('button').addEventListener('click',()=>{open.add(a.id);active=a.id;render();});
+  return s;
+}
+function render(){
+  const sys=document.getElementById('sys'), apps=document.getElementById('apps');
+  sys.replaceChildren(...SYS.map(a=>slot(a,true)));
+  apps.replaceChildren(...APPS.map(a=>slot(a,false)));
+}
+render();
+</script>
+</body>
+</html>
