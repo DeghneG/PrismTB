@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { usePanelIn } from '../motion.js'
 import { Close } from './Icons.jsx'
 import { ACCENTS } from '../data.js'
@@ -32,8 +32,74 @@ function Slider({ label, value, min, max, unit, onChange }) {
   )
 }
 
+const placeLabel = (p) => [p.name, p.region, p.country].filter((x, i, a) => x && a.indexOf(x) === i).join(', ')
+
+// City box with live suggestions from Open-Meteo's geocoder.
+function CityPicker({ settings, update }) {
+  const [text, setText] = useState(settings.city || '')
+  const [results, setResults] = useState([])
+  const [open, setOpen] = useState(false)
+  const [sel, setSel] = useState(-1)
+  const touched = useRef(false)
+  const reqId = useRef(0)
+
+  useEffect(() => {
+    if (!touched.current) return
+    const q = text.trim()
+    if (q.length < 2 || !window.prism?.searchCities) { setResults([]); return }
+    const id = ++reqId.current
+    const t = setTimeout(() => {
+      window.prism.searchCities(q).then((r) => {
+        if (id !== reqId.current) return // a newer search superseded this one
+        setResults(r); setOpen(true); setSel(-1)
+      })
+    }, 280)
+    return () => clearTimeout(t)
+  }, [text])
+
+  const pick = (p) => {
+    const label = placeLabel(p)
+    touched.current = false
+    setText(label); setResults([]); setOpen(false)
+    update({ city: label, cityLat: p.lat, cityLon: p.lon })
+  }
+  const submit = () => {
+    if (open && sel >= 0 && results[sel]) return pick(results[sel])
+    setOpen(false)
+    update({ city: text.trim(), cityLat: null, cityLon: null })
+  }
+  const onKey = (e) => {
+    if (!open || !results.length) return
+    if (e.key === 'ArrowDown') { e.preventDefault(); setSel((i) => (i + 1) % results.length) }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((i) => (i <= 0 ? results.length - 1 : i - 1)) }
+    else if (e.key === 'Escape') { e.stopPropagation(); setOpen(false) }
+  }
+  return (
+    <div className="citybox">
+      <form className="row" onSubmit={(e) => { e.preventDefault(); submit() }}>
+        <span>Weather city</span>
+        <input
+          type="text" value={text} placeholder="Search for a city" role="combobox" aria-expanded={open} aria-autocomplete="list"
+          onChange={(e) => { touched.current = true; setText(e.target.value) }} onKeyDown={onKey}
+          onFocus={() => results.length && setOpen(true)}
+        />
+        <button className="seg-btn" type="submit">Set</button>
+      </form>
+      {open && results.length > 0 && (
+        <ul className="suggest" role="listbox" aria-label="City suggestions">
+          {results.map((p, i) => (
+            <li key={p.lat + ',' + p.lon} role="option" aria-selected={i === sel} className={i === sel ? 'sel' : ''}
+              onMouseEnter={() => setSel(i)} onMouseDown={(e) => { e.preventDefault(); pick(p) }}>
+              <b>{p.name}</b><small>{[p.region, p.country].filter(Boolean).join(', ')}</small>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 export default function SettingsPanel({ settings, update, onClose }) {
-  const [city, setCity] = useState(settings.city || '')
   const root = useRef(null)
   usePanelIn(root)
   return (
@@ -77,11 +143,7 @@ export default function SettingsPanel({ settings, update, onClose }) {
       <Choice label="Weather" value={!!settings.showWeather} options={onOff} onChange={(v) => update({ showWeather: v })} />
       <Choice label="CPU / RAM" value={!!settings.showSystem} options={onOff} onChange={(v) => update({ showSystem: v })} />
       <Choice label="Now playing" value={!!settings.showMusic} options={onOff} onChange={(v) => update({ showMusic: v })} />
-      <form className="row" onSubmit={(e) => { e.preventDefault(); update({ city: city.trim() }) }}>
-        <span>Weather city</span>
-        <input type="text" value={city} onChange={(e) => setCity(e.target.value)} placeholder="e.g. Manila" />
-        <button className="seg-btn" type="submit">Set</button>
-      </form>
+      <CityPicker settings={settings} update={update} />
 
       <div className="group-title">System</div>
       <Choice label="Start with Windows" value={!!settings.startAtLogin} options={onOff} onChange={(v) => update({ startAtLogin: v })} />
@@ -90,7 +152,7 @@ export default function SettingsPanel({ settings, update, onClose }) {
 
       <div className="row foot">
         <small>Hiding turns on Windows' own taskbar auto-hide and is undone when PrismTB quits.</small>
-        <small>Weather looks up only the city you type (Open-Meteo).</small>
+        <small>City suggestions and weather use Open-Meteo; only the text you type is sent.</small>
         {window.prism && <button className="seg-btn danger" onClick={() => window.prism.quit()}>Quit PrismTB</button>}
       </div>
     </div>

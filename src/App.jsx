@@ -13,7 +13,7 @@ import { QuickPanel, CalendarPanel } from './components/TrayPanels.jsx'
 export default function App() {
   const [settings, update] = useSettings()
   const { stats, wins, np } = useLive()
-  const weather = useWeather(settings.showWeather ? settings.city : '')
+  const weather = useWeather(settings.showWeather ? settings.city : '', settings.cityLat, settings.cityLon)
   const [panel, setPanel] = useState(null) // 'settings' | 'start' | 'search' | 'quick' | 'calendar' | null
   const closePanel = useCallback(() => setPanel(null), [])
   useIntro()

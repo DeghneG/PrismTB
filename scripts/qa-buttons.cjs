@@ -106,7 +106,7 @@ app.whenReady().then(async () => {
   await test('settings: city Set saves + fetches weather', async () => {
     await openSettings(); await js(`setInput($('.settings input[type=text]'), 'Manila')`)
     await js(`$('.settings form').requestSubmit()`); await wait(500)
-    return (await has('setSettings', { city: 'Manila' })) && (await has('getWeather', 'Manila')) && (await js(`document.body.innerText.includes('28°C')`))
+    return (await has('setSettings', { city: 'Manila', cityLat: null, cityLon: null })) && (await js(`calls().some(c => c[0] === 'getWeather' && c[1].name === 'Manila')`)) && (await js(`document.body.innerText.includes('28°C')`))
   })
   const seg = (label, text) => `click([...document.querySelectorAll('.settings .row')].find(r => r.firstElementChild.textContent === '${label}').querySelector('.seg') ? [...[...document.querySelectorAll('.settings .row')].find(r => r.firstElementChild.textContent === '${label}').querySelectorAll('.seg button')].find(b => b.textContent === '${text}') : null)`
   const val = (expr) => js(expr)
@@ -125,6 +125,17 @@ app.whenReady().then(async () => {
   await test('settings: CPU/RAM Off hides monitor', async () => { await openSettings(); await js(seg('CPU / RAM', 'Off')); await wait(150); const gone = await val(`!byLabel('System monitor')`); await js(seg('CPU / RAM', 'On')); return gone })
   await test('settings: Now playing Off hides player', async () => { await openSettings(); await js(seg('Now playing', 'Off')); await wait(150); const gone = await val(`!byLabel('Now playing')`); await js(seg('Now playing', 'On')); return gone })
   await test('settings: Start with Windows On saved', async () => { await openSettings(); await js(seg('Start with Windows', 'On')); return has('setSettings', { startAtLogin: true }) })
+  const cityIn = `$('.settings input[type=text]')`
+  const typeCity = (v) => js(`setInput(${cityIn}, '${v}')`)
+  await test('city: typing shows suggestion list', async () => { await openSettings(); await typeCity('Man'); await wait(800); return (await js(`document.querySelectorAll('.suggest li').length`)) === 3 && (await has('searchCities', 'Man')) })
+  await test('city: arrow keys move highlight', async () => { await openSettings(); await typeCity('Man'); await wait(800); await js(`${cityIn}.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))`); await wait(100); return (await js(`[...document.querySelectorAll('.suggest li')].findIndex(l => l.classList.contains('sel'))`)) === 0 })
+  await test('city: clicking a suggestion saves exact place + weather', async () => {
+    await openSettings(); await typeCity('Man'); await wait(800)
+    await js(`document.querySelector('.suggest li').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))`); await wait(500)
+    return (await has('setSettings', { city: 'Manila, Metro Manila, Philippines', cityLat: 14.6, cityLon: 121 })) && (await js(`calls().some(c => c[0] === 'getWeather' && c[1].lat === 14.6)`)) && !(await js(`!!$('.suggest')`))
+  })
+  await test('city: Escape closes list first, panel stays', async () => { await openSettings(); await typeCity('Man'); await wait(800); await js(`${cityIn}.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`); await wait(200); return !(await js(`!!$('.suggest')`)) && (await js(`!!$('.settings')`)) })
+  await test('city: one-letter input does not search', async () => { await js(`__qa.clear()`); await openSettings(); await typeCity('M'); await wait(700); return !(await has('searchCities')) })
   await test('settings: Close button closes panel', async () => { await openSettings(); await js(`click(byLabel('Close'))`); await wait(200); return !(await panelOpen('.settings')) })
   await test('settings: Quit PrismTB calls quit', async () => { await openSettings(); await js(`click([...document.querySelectorAll('.settings button')].find(b => b.textContent.includes('Quit')))`); return has('quit') })
 

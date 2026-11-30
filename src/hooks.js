@@ -23,7 +23,7 @@ export function useLive() {
 }
 
 export function useSettings() {
-  const [s, setS] = useState({ theme: 'dark', accent: '#7cc4ff', city: '', reserveSpace: true, hideTaskbar: false, startAtLogin: false, style: 'islands', opacity: 70, blur: 40, uiScale: 1, showWeather: true, showSystem: true, showMusic: true })
+  const [s, setS] = useState({ theme: 'dark', accent: '#7cc4ff', city: '', cityLat: null, cityLon: null, reserveSpace: true, hideTaskbar: false, startAtLogin: false, style: 'islands', opacity: 70, blur: 40, uiScale: 1, showWeather: true, showSystem: true, showMusic: true })
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem('prism-settings') || 'null')
@@ -42,16 +42,16 @@ export function useSettings() {
   return [s, update]
 }
 
-export function useWeather(city) {
+export function useWeather(city, lat, lon) {
   const [w, setW] = useState(null)
   useEffect(() => {
     if (!city || !window.prism) { setW(null); return }
     let dead = false
-    const go = () => window.prism.getWeather(city).then((r) => !dead && setW(r))
+    const go = () => window.prism.getWeather({ name: city, lat, lon }).then((r) => !dead && setW(r))
     go()
     const t = setInterval(go, 15 * 60 * 1000)
     return () => { dead = true; clearInterval(t) }
-  }, [city])
+  }, [city, lat, lon])
   return w
 }
 

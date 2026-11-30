@@ -16,7 +16,7 @@ const BAR_HEIGHT = 520
 
 let win
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json')
-const DEFAULTS = { theme: 'dark', accent: '#7cc4ff', city: '', reserveSpace: true, hideTaskbar: false, taskbarRestoreTo: null,
+const DEFAULTS = { theme: 'dark', accent: '#7cc4ff', city: '', cityLat: null, cityLon: null, reserveSpace: true, hideTaskbar: false, taskbarRestoreTo: null,
   startAtLogin: false, style: 'islands', opacity: 70, blur: 40, uiScale: 1, showWeather: true, showSystem: true, showMusic: true }
 
 function loadSettings() {
@@ -93,18 +93,36 @@ function sampleNowPlaying() {
 // ---------- weather (Open-Meteo, only queried with the city the user typed) ----------
 const WMO = (c) => c === 0 ? 'Clear' : c <= 2 ? 'Partly cloudy' : c === 3 ? 'Overcast' : c <= 48 ? 'Fog' : c <= 57 ? 'Drizzle' : c <= 67 ? 'Rain' : c <= 77 ? 'Snow' : c <= 82 ? 'Showers' : 'Storm'
 let geoCache = {}
-async function sampleWeather(city) {
-  if (!city) return null
+// place: { name, lat?, lon? }. With coordinates (picked from suggestions) no name lookup is needed.
+async function sampleWeather(place) {
+  const name = place && place.name
+  if (!name) return null
   try {
-    if (!geoCache[city]) {
-      const g = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&name=${encodeURIComponent(city)}`)).json()
-      if (!g.results?.length) return { error: 'City not found' }
-      geoCache[city] = g.results[0]
+    let { lat, lon } = place
+    let label = name
+    if (typeof lat !== 'number' || typeof lon !== 'number') {
+      if (!geoCache[name]) {
+        const g = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&name=${encodeURIComponent(name)}`)).json()
+        if (!g.results?.length) return { error: 'City not found' }
+        geoCache[name] = g.results[0]
+      }
+      lat = geoCache[name].latitude; lon = geoCache[name].longitude; label = geoCache[name].name
     }
-    const { latitude, longitude, name } = geoCache[city]
-    const w = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,weather_code`)).json()
-    return { temp: Math.round(w.current.temperature_2m), text: WMO(w.current.weather_code), city: name }
+    const w = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code`)).json()
+    return { temp: Math.round(w.current.temperature_2m), text: WMO(w.current.weather_code), city: label }
   } catch { return { error: 'Offline' } }
+}
+
+// City suggestions for the settings box (the partial text typed is sent to Open-Meteo's geocoder).
+async function searchCities(q) {
+  const text = typeof q === 'string' ? q.trim().slice(0, 60) : ''
+  if (text.length < 2) return []
+  try {
+    const g = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=6&name=${encodeURIComponent(text)}`)).json()
+    return (g.results || []).map((r) => ({
+      name: r.name, region: r.admin1 || '', country: r.country || '', lat: r.latitude, lon: r.longitude,
+    }))
+  } catch { return [] }
 }
 
 // Windows may clamp the window into the reduced work area after we reserve space; pin it to the true screen bottom.
@@ -240,7 +258,8 @@ app.whenReady().then(() => {
       return out
     } catch { return {} }
   })
-  ipcMain.handle('weather', (_e, city) => sampleWeather(city))
+  ipcMain.handle('weather', (_e, place) => sampleWeather(place))
+  ipcMain.handle('geocode', (_e, q) => searchCities(q))
   ipcMain.on('focus', (_e, hwnd) => focusWindow(hwnd))
   ipcMain.on('launch', (_e, target) => {
     if (typeof target !== 'string' || !target) return
