@@ -12,11 +12,12 @@ const { execFile, spawn } = require('child_process')
 
 // One full-width transparent window along the bottom; empty areas are click-through.
 // Tall enough to host popups (settings, start menu, previews) above the dock.
-const BAR_HEIGHT = 420
+const BAR_HEIGHT = 520
 
 let win
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json')
-const DEFAULTS = { theme: 'dark', accent: '#7cc4ff', city: '', reserveSpace: true, hideTaskbar: false, taskbarRestoreTo: null }
+const DEFAULTS = { theme: 'dark', accent: '#7cc4ff', city: '', reserveSpace: true, hideTaskbar: false, taskbarRestoreTo: null,
+  startAtLogin: false, style: 'islands', opacity: 70, blur: 40, uiScale: 1, showWeather: true, showSystem: true, showMusic: true }
 
 function loadSettings() {
   try { return { ...DEFAULTS, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8').replace(/^﻿/, '')) } }
@@ -111,14 +112,17 @@ function barBounds() {
   const { bounds } = screen.getPrimaryDisplay()
   return { x: bounds.x, y: bounds.y + bounds.height - BAR_HEIGHT, width: bounds.width, height: BAR_HEIGHT }
 }
-let pinning = false
+let pinTimer = null
 function pinWindow() {
-  if (!win || win.isDestroyed() || pinning) return
+  if (!win || win.isDestroyed()) return
   const want = barBounds(), got = win.getBounds()
   if (got.x === want.x && got.y === want.y && got.width === want.width && got.height === want.height) return
-  pinning = true
   win.setBounds(want)
-  setTimeout(() => { pinning = false }, 50)
+}
+// Windows can nudge the window several times after the work area changes, so re-check until it stops moving.
+function schedulePin() {
+  clearTimeout(pinTimer)
+  pinTimer = setTimeout(pinWindow, 120)
 }
 
 function createWindow() {
@@ -197,9 +201,20 @@ function applyTaskbar() {
   } catch (e) { console.error('taskbar hide failed', e.message) }
 }
 
+// Start with Windows: registers (or removes) a per-user login item. Opt-in.
+function applyLogin() {
+  try {
+    app.setLoginItemSettings({
+      openAtLogin: !!settings.startAtLogin,
+      path: process.execPath,
+      args: app.isPackaged ? [] : [app.getAppPath()], // dev checkouts launch electron with the project folder
+    })
+  } catch (e) { console.error('login item failed', e.message) }
+}
+
 function applyReserve() {
   try {
-    if (settings.reserveSpace) appbar.reserve(win, screen.getPrimaryDisplay(), 52)
+    if (settings.reserveSpace) appbar.reserve(win, screen.getPrimaryDisplay(), Math.round(52 * (Number(settings.uiScale) || 1)))
     else appbar.release()
   } catch (e) { console.error('appbar failed', e.message) }
 }
@@ -208,7 +223,7 @@ app.whenReady().then(() => {
 
   ipcMain.on('set-ignore-mouse', (_e, ignore) => win?.setIgnoreMouseEvents(ignore, { forward: true }))
   ipcMain.handle('settings:get', () => settings)
-  ipcMain.handle('settings:set', (_e, patch) => { settings = { ...settings, ...patch }; saveSettings(settings); if ('reserveSpace' in patch) applyReserve(); if ('hideTaskbar' in patch) applyTaskbar(); return settings })
+  ipcMain.handle('settings:set', (_e, patch) => { settings = { ...settings, ...patch }; saveSettings(settings); if ('reserveSpace' in patch || 'uiScale' in patch) { applyReserve(); schedulePin() } if ('hideTaskbar' in patch) applyTaskbar(); if ('startAtLogin' in patch) applyLogin(); return settings })
   let thumbCache = { at: 0, map: {} }
   ipcMain.handle('thumbs', async (_e, ids) => {
     // Capturing every window is costly: reuse a recent capture when it already covers the request.
@@ -291,10 +306,11 @@ app.whenReady().then(() => {
   createWindow()
   applyReserve()
   applyTaskbar()
+  applyLogin()
   pinWindow()
-  win.on('move', pinWindow)
-  win.on('resize', pinWindow)
-  screen.on('display-metrics-changed', () => { applyReserve(); pinWindow() })
+  win.on('move', schedulePin)
+  win.on('resize', schedulePin)
+  screen.on('display-metrics-changed', () => { applyReserve(); schedulePin() })
   app.on('before-quit', () => { appbar.release(); restoreTaskbar() })
   app.on('will-quit', () => { appbar.release(); restoreTaskbar() })
   process.on('exit', () => { appbar.release(); restoreTaskbar() })

@@ -1,0 +1,23 @@
+// Builds the glass look from theme + user options.
+// Baseline (opacity 70) reproduces the spec's glass exactly; the slider scales alpha around it.
+const BASE = {
+  dark:  { top: [48, 54, 76], bottom: [22, 26, 42], a: [0.6, 0.7] },
+  light: { top: [255, 255, 255], bottom: [238, 243, 255], a: [0.8, 0.7] },
+  retro: { top: [72, 48, 34], bottom: [38, 26, 20], a: [0.78, 0.86] },
+}
+
+export const DEFAULT_LOOK = { theme: 'dark', accent: '#7cc4ff', style: 'islands', opacity: 70, blur: 40, uiScale: 1 }
+
+export function applyLook(s) {
+  const t = BASE[s.theme] || BASE.dark
+  const k = (Number(s.opacity) || 0) / 70
+  const al = t.a.map((a) => Math.max(0, Math.min(1, a * k)).toFixed(3))
+  const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`
+  const root = document.documentElement
+  root.dataset.theme = s.theme
+  root.dataset.style = s.style || 'islands'
+  root.style.setProperty('--accent', s.accent)
+  root.style.setProperty('--glass', `linear-gradient(180deg, ${rgba(t.top, al[0])}, ${rgba(t.bottom, al[1])})`)
+  root.style.setProperty('--blur', `${Math.max(0, Number(s.blur) || 0)}px`)
+  root.style.zoom = String(Number(s.uiScale) || 1)
+}

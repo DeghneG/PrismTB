@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { SYS, buildDock } from './data.js'
 import { useIntro, useEscape } from './motion.js'
+import { applyLook } from './theme.js'
 import { useLive, useSettings, useWeather, useTray } from './hooks.js'
 import Dock from './components/Dock.jsx'
 import LeftIsland from './components/LeftIsland.jsx'
@@ -12,7 +13,7 @@ import { QuickPanel, CalendarPanel } from './components/TrayPanels.jsx'
 export default function App() {
   const [settings, update] = useSettings()
   const { stats, wins, np } = useLive()
-  const weather = useWeather(settings.city)
+  const weather = useWeather(settings.showWeather ? settings.city : '')
   const [panel, setPanel] = useState(null) // 'settings' | 'start' | 'search' | 'quick' | 'calendar' | null
   const closePanel = useCallback(() => setPanel(null), [])
   useIntro()
@@ -24,15 +25,14 @@ export default function App() {
   useEffect(() => (panel ? window.prism?.onBlur(closePanel) : undefined), [panel, closePanel])
 
   useEffect(() => {
-    document.documentElement.dataset.theme = settings.theme
-    document.documentElement.style.setProperty('--accent', settings.accent)
+    applyLook(settings)
     if (!window.prism) document.body.classList.add('web')
-  }, [settings.theme, settings.accent])
+  }, [settings.theme, settings.accent, settings.style, settings.opacity, settings.blur, settings.uiScale])
 
   // Click-through: only capture the mouse while over an interactive surface.
   useEffect(() => {
     if (!window.prism) return
-    const onMove = (e) => window.prism.setIgnoreMouse(!e.target.closest('.island, .panel'))
+    const onMove = (e) => window.prism.setIgnoreMouse(!e.target.closest('.island, .panel, .strip'))
     window.addEventListener('mousemove', onMove)
     return () => window.removeEventListener('mousemove', onMove)
   }, [])
@@ -57,7 +57,8 @@ export default function App() {
 
   return (
     <>
-      <LeftIsland stats={stats} np={np} weather={weather} hasCity={!!settings.city} onSetup={() => setPanel('settings')} />
+      <div className="strip" />
+      <LeftIsland stats={stats} np={np} weather={weather} hasCity={!!settings.city} onSetup={() => setPanel('settings')} show={settings} />
       <Dock sys={SYS} dock={dock} onApp={onApp} onSys={onSys} onSettings={() => setPanel('settings')} />
       <RightIsland tray={tray} panel={panel} onPanel={toggle} onSettings={() => toggle('settings')} />
       {panel === 'settings' && <SettingsPanel settings={settings} update={update} onClose={closePanel} />}

@@ -97,17 +97,34 @@ app.whenReady().then(async () => {
 
   // ---- settings panel ----
   const openSettings = async () => { await js(`click(byLabel('Prism settings'))`); await wait(450) }
-  await test('settings: theme light', async () => { await openSettings(); await js(`click([...document.querySelectorAll('.settings .seg button')].find(b => b.textContent === 'light'))`); await wait(150); return (await js(`document.documentElement.dataset.theme`)) === 'light' })
-  await test('settings: theme retro (sets amber accent)', async () => { await openSettings(); await js(`click([...document.querySelectorAll('.settings .seg button')].find(b => b.textContent === 'retro'))`); await wait(150); return (await js(`document.documentElement.dataset.theme`)) === 'retro' && (await js(`getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()`)) === '#ffb454' })
-  await test('settings: theme dark', async () => { await openSettings(); await js(`click([...document.querySelectorAll('.settings .seg button')].find(b => b.textContent === 'dark'))`); await wait(150); return (await js(`document.documentElement.dataset.theme`)) === 'dark' })
+  await test('settings: theme light', async () => { await openSettings(); await js(`click([...document.querySelectorAll('.settings .seg button')].find(b => b.textContent.toLowerCase() === 'light'))`); await wait(150); return (await js(`document.documentElement.dataset.theme`)) === 'light' })
+  await test('settings: theme retro (sets amber accent)', async () => { await openSettings(); await js(`click([...document.querySelectorAll('.settings .seg button')].find(b => b.textContent.toLowerCase() === 'retro'))`); await wait(150); return (await js(`document.documentElement.dataset.theme`)) === 'retro' && (await js(`getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()`)) === '#ffb454' })
+  await test('settings: theme dark', async () => { await openSettings(); await js(`click([...document.querySelectorAll('.settings .seg button')].find(b => b.textContent.toLowerCase() === 'dark'))`); await wait(150); return (await js(`document.documentElement.dataset.theme`)) === 'dark' })
   await test('settings: accent swatch changes --accent', async () => { await openSettings(); await js(`click(byLabel('Accent #ff8fb1'))`); await wait(150); return (await js(`getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()`)) === '#ff8fb1' })
   await test('settings: reserve space Off saved', async () => { await openSettings(); await js(`click([...document.querySelectorAll('.settings .row')].find(r => r.textContent.includes('Reserve')).querySelectorAll('button')[1])`); return has('setSettings', { reserveSpace: false }) })
   await test('settings: hide taskbar On saved', async () => { await openSettings(); await js(`click([...document.querySelectorAll('.settings .row')].find(r => r.textContent.includes('Hide Windows')).querySelectorAll('button')[0])`); return has('setSettings', { hideTaskbar: true }) })
   await test('settings: city Set saves + fetches weather', async () => {
-    await openSettings(); await js(`setInput($('.settings input'), 'Manila')`)
+    await openSettings(); await js(`setInput($('.settings input[type=text]'), 'Manila')`)
     await js(`$('.settings form').requestSubmit()`); await wait(500)
     return (await has('setSettings', { city: 'Manila' })) && (await has('getWeather', 'Manila')) && (await js(`document.body.innerText.includes('28°C')`))
   })
+  const seg = (label, text) => `click([...document.querySelectorAll('.settings .row')].find(r => r.firstElementChild.textContent === '${label}').querySelector('.seg') ? [...[...document.querySelectorAll('.settings .row')].find(r => r.firstElementChild.textContent === '${label}').querySelectorAll('.seg button')].find(b => b.textContent === '${text}') : null)`
+  const val = (expr) => js(expr)
+  await test('settings: style Bar shows translucent strip', async () => { await openSettings(); await js(seg('Style', 'Bar')); await wait(150); return (await val(`document.documentElement.dataset.style`)) === 'bar' && (await val(`getComputedStyle(document.querySelector('.strip')).display`)) === 'block' })
+  await test('settings: style Clear removes island glass', async () => { await openSettings(); await js(seg('Style', 'Clear')); await wait(150); return (await val(`getComputedStyle(document.querySelector('.dock')).backgroundImage`)) === 'none' })
+  await test('settings: style Islands restores glass', async () => { await openSettings(); await js(seg('Style', 'Islands')); await wait(150); return (await val(`getComputedStyle(document.querySelector('.dock')).backgroundImage.includes('gradient')`)) })
+  await test('settings: opacity slider changes glass alpha', async () => {
+    await openSettings(); const before = await val(`getComputedStyle(document.documentElement).getPropertyValue('--glass')`)
+    await js(`setInput(byLabel('Glass opacity'), '30')`); await wait(150)
+    const after = await val(`getComputedStyle(document.documentElement).getPropertyValue('--glass')`)
+    return before !== after && (await has('setSettings', { opacity: 30 }))
+  })
+  await test('settings: blur slider changes --blur', async () => { await openSettings(); await js(`setInput(byLabel('Glass blur'), '12')`); await wait(150); return (await val(`getComputedStyle(document.documentElement).getPropertyValue('--blur').trim()`)) === '12px' })
+  await test('settings: size Large zooms UI', async () => { await openSettings(); await js(seg('Size', 'Large')); await wait(150); const z = await val(`document.documentElement.style.zoom`); await js(`click(byLabel('Close'))`); await openSettings(); await js(seg('Size', 'Normal')); return z === '1.15' })
+  await test('settings: Weather Off hides weather chip', async () => { await openSettings(); await js(seg('Weather', 'Off')); await wait(150); const gone = await val(`!byLabel('Weather')`); await js(seg('Weather', 'On')); return gone })
+  await test('settings: CPU/RAM Off hides monitor', async () => { await openSettings(); await js(seg('CPU / RAM', 'Off')); await wait(150); const gone = await val(`!byLabel('System monitor')`); await js(seg('CPU / RAM', 'On')); return gone })
+  await test('settings: Now playing Off hides player', async () => { await openSettings(); await js(seg('Now playing', 'Off')); await wait(150); const gone = await val(`!byLabel('Now playing')`); await js(seg('Now playing', 'On')); return gone })
+  await test('settings: Start with Windows On saved', async () => { await openSettings(); await js(seg('Start with Windows', 'On')); return has('setSettings', { startAtLogin: true }) })
   await test('settings: Close button closes panel', async () => { await openSettings(); await js(`click(byLabel('Close'))`); await wait(200); return !(await panelOpen('.settings')) })
   await test('settings: Quit PrismTB calls quit', async () => { await openSettings(); await js(`click([...document.querySelectorAll('.settings button')].find(b => b.textContent.includes('Quit')))`); return has('quit') })
 

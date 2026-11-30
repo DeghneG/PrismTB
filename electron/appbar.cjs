@@ -18,7 +18,8 @@ function hwndOf(win) {
 }
 
 function reserve(win, display, heightDip) {
-  release()
+  // Re-registering on every change makes Windows shuffle our window; register once, then only update the position.
+  const alreadyRegistered = registered != null
   const hWnd = Number(hwndOf(win))
   const sf = display.scaleFactor
   const b = display.bounds
@@ -30,7 +31,7 @@ function reserve(win, display, heightDip) {
     },
     lParam: 0,
   }
-  SHAppBarMessage(ABM_NEW, data)
+  if (!alreadyRegistered) SHAppBarMessage(ABM_NEW, data)
   SHAppBarMessage(ABM_QUERYPOS, data)
   // Keep our requested height even if the system shifted the rect (e.g. a visible taskbar).
   data.rc.top = data.rc.bottom - Math.round(heightDip * sf)
