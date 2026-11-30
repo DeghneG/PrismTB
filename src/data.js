@@ -26,27 +26,45 @@ const EXTRA_GRADIENTS = [
 
 export const exeName = (p) => (p || '').split(/[\\/]/).pop().toLowerCase()
 
-// Build the dock model from pinned apps + live windows.
-// Returns [{...app, windows:[], running, active}] with unpinned running apps appended.
-export function buildDock(windows, activeId) {
+// The dock's pinned list. null (never customized) means the built-in defaults; any array is the user's own.
+// Entries: { id, builtin: true } for the built-in apps, or { id, label, exe, lnk? } for apps the user pinned.
+export const defaultPins = () => APPS.map((a) => ({ id: a.id, builtin: true }))
+export const customPinId = (exe) => 'c:' + (exe || '').toLowerCase()
+
+// Build the dock model from the pinned list + live windows.
+// Unpinned running apps are appended as "extras" (those can be pinned).
+export function buildDock(windows, activeId, pins) {
+  const list = Array.isArray(pins) ? pins : defaultPins()
   const used = new Set()
-  const pinned = APPS.map((a) => {
-    const ws = windows.filter((w) => a.match.test(exeName(w.exe)))
+  const take = (match) => {
+    const ws = windows.filter((w) => !used.has(w.id) && match(w))
     ws.forEach((w) => used.add(w.id))
-    return { ...a, windows: ws, running: ws.length > 0, active: ws.some((w) => w.id === activeId) }
-  })
+    return ws
+  }
+  const pinned = list.map((pin) => {
+    if (pin.builtin) {
+      const base = APPS.find((a) => a.id === pin.id)
+      if (!base) return null
+      const ws = take((w) => base.match.test(exeName(w.exe)))
+      return { ...base, pinned: true, windows: ws, running: ws.length > 0, active: ws.some((w) => w.id === activeId) }
+    }
+    const exe = (pin.exe || '').toLowerCase()
+    const ws = take((w) => !!exe && (w.exe || '').toLowerCase() === exe)
+    return {
+      id: pin.id, label: pin.label, exe: pin.exe, lnk: pin.lnk, pinned: true, custom: true,
+      iconPath: pin.exe || pin.lnk, letter: (pin.label || '?')[0].toUpperCase(),
+      windows: ws, running: ws.length > 0, active: ws.some((w) => w.id === activeId),
+    }
+  }).filter(Boolean)
   const byExe = new Map()
   windows.filter((w) => !used.has(w.id)).forEach((w) => {
     const k = exeName(w.exe)
     if (!byExe.has(k)) byExe.set(k, [])
     byExe.get(k).push(w)
   })
-  const extras = [...byExe.entries()].slice(0, 6).map(([k, ws], i) => {
-    const [g1, g2] = EXTRA_GRADIENTS[i % EXTRA_GRADIENTS.length]
-    return {
-      id: 'x:' + k, label: ws[0].name || k, g1, g2, letter: (ws[0].name || k)[0].toUpperCase(), exe: ws[0].exe,
-      windows: ws, running: true, active: ws.some((w) => w.id === activeId), extra: true,
-    }
-  })
+  const extras = [...byExe.entries()].slice(0, 6).map(([k, ws]) => ({
+    id: 'x:' + k, label: ws[0].name || k, letter: (ws[0].name || k)[0].toUpperCase(), exe: ws[0].exe, iconPath: ws[0].exe,
+    windows: ws, running: true, active: ws.some((w) => w.id === activeId), extra: true,
+  }))
   return { pinned, extras }
 }

@@ -42,11 +42,12 @@ function tryMath(q) {
   } catch { return null }
 }
 
-export default function Launcher({ mode, onClose }) {
+export default function Launcher({ mode, onClose, onPin }) {
   const [apps, setApps] = useState([])
   const [q, setQ] = useState('')
   const [sel, setSel] = useState(0)
   const [confirm, setConfirm] = useState(null)
+  const [ctx, setCtx] = useState(null) // right-click menu: { x, y, app }
   const input = useRef(null)
   const root = useRef(null)
   usePanelIn(root)
@@ -86,6 +87,18 @@ export default function Launcher({ mode, onClose }) {
     return picked.length ? picked : apps.slice(0, 12)
   }, [apps])
 
+  const openCtx = (e, app) => {
+    e.preventDefault()
+    const box = root.current.getBoundingClientRect()
+    setCtx({ x: Math.min(e.clientX - box.left, box.width - 150), y: Math.min(e.clientY - box.top, box.height - 60), app })
+  }
+  useEffect(() => {
+    if (!ctx) return
+    const down = (e) => { if (!e.target.closest('.ctx')) setCtx(null) }
+    document.addEventListener('mousedown', down, true)
+    return () => document.removeEventListener('mousedown', down, true)
+  }, [ctx])
+
   const run = (r) => {
     if (r.kind === 'app') window.prism?.openApp(r.app.path)
     else if (r.kind === 'web') window.prism?.webSearch(q)
@@ -119,7 +132,7 @@ export default function Launcher({ mode, onClose }) {
       {query ? (
         <ul className="results" role="listbox">
           {results.map((r, i) => (
-            <li key={i} role="option" aria-selected={i === sel} className={i === sel ? 'sel' : ''} onMouseEnter={() => setSel(i)} onClick={() => run(r)}>
+            <li key={i} role="option" aria-selected={i === sel} className={i === sel ? 'sel' : ''} onMouseEnter={() => setSel(i)} onClick={() => run(r)} onContextMenu={r.kind === 'app' ? (e) => openCtx(e, r.app) : undefined}>
               {r.kind === 'app' ? <AppIcon app={r.app} /> : <span className="ico ph">{r.kind === 'calc' ? <Calc /> : <Globe />}</span>}
               <span className="rl">{r.label}</span>
               <small>{r.kind === 'app' ? 'App' : r.kind === 'calc' ? 'Enter copies' : 'Web'}</small>
@@ -130,10 +143,10 @@ export default function Launcher({ mode, onClose }) {
         <>
           {mode === 'start' && (
             <>
-              <div className="sec">Pinned</div>
+              <div className="sec">Suggested</div>
               <div className="pgrid">
                 {pinned.map((a) => (
-                  <button key={a.path} className="pitem" onClick={() => { window.prism?.openApp(a.path); onClose() }}>
+                  <button key={a.path} className="pitem" onClick={() => { window.prism?.openApp(a.path); onClose() }} onContextMenu={(e) => openCtx(e, a)}>
                     <AppIcon app={a} /><span>{a.name}</span>
                   </button>
                 ))}
@@ -141,7 +154,7 @@ export default function Launcher({ mode, onClose }) {
               <div className="sec">All apps</div>
               <div className="alist">
                 {apps.map((a) => (
-                  <button key={a.path} className="aitem" onClick={() => { window.prism?.openApp(a.path); onClose() }}>
+                  <button key={a.path} className="aitem" onClick={() => { window.prism?.openApp(a.path); onClose() }} onContextMenu={(e) => openCtx(e, a)}>
                     <AppIcon app={a} /><span>{a.name}</span>
                   </button>
                 ))}
@@ -150,6 +163,13 @@ export default function Launcher({ mode, onClose }) {
           )}
           {mode === 'search' && <div className="hint">Type an app name, a sum like <b>12*(3+4)</b>, or anything to search the web.</div>}
         </>
+      )}
+
+      {ctx && (
+        <div className="ctx panel in-launcher" role="menu" style={{ left: ctx.x, top: ctx.y }}>
+          <div className="ctx-title">{ctx.app.name}</div>
+          <button role="menuitem" onClick={() => { onPin(ctx.app); setCtx(null) }}>Pin to dock</button>
+        </div>
       )}
 
       {mode === 'start' && !query && (

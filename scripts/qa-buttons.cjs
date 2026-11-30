@@ -9,7 +9,7 @@ app.disableHardwareAcceleration()
 app.whenReady().then(async () => {
   const win = new BrowserWindow({
     width: 1440, height: 810, show: true, x: 0, y: 0,
-    webPreferences: { preload: path.join(__dirname, 'qa-preload.cjs'), contextIsolation: true, backgroundThrottling: false },
+    webPreferences: { preload: path.join(__dirname, 'qa-preload.cjs'), contextIsolation: true, backgroundThrottling: false, partition: 'qa-' + Date.now() },
   })
   const errors = []
   win.webContents.on('console-message', (e) => { if (e.level === 'error') errors.push(e.message) })
@@ -164,6 +164,58 @@ app.whenReady().then(async () => {
   await test('search: arrow keys move selection', async () => { await openSearch(); await js(`setInput($('.launcher input'), 'c')`); await wait(200); await js(`$('.launcher input').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))`); await wait(100); return (await js(`[...document.querySelectorAll('.results li')].findIndex(l => l.classList.contains('sel'))`)) === 1 })
   await test('search: clicking an app result opens it', async () => { await openSearch(); await js(`setInput($('.launcher input'), 'notepad')`); await wait(200); await js(`click($('.results li'))`); return has('openApp', 'C:/fake/Notepad.lnk') })
   await test('Escape closes any panel', async () => { await openSearch(); await js(`esc()`); await wait(200); return !(await panelOpen('.launcher')) })
+
+  // ---- dock: pin / unpin / reorder ----
+  const rclick = (label) => js(`byLabel('${label}').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))`)
+  const menuBtn = (text) => js(`click([...document.querySelectorAll('.ctx button')].find(b => b.textContent === '${text}'))`)
+  const pinnedLabels = () => js(`[...document.querySelectorAll('[data-group=pinned] .tb-btn')].map(b => b.getAttribute('aria-label'))`)
+  const extraLabels = () => js(`[...document.querySelectorAll('[data-group=extras] .tb-btn')].map(b => b.getAttribute('aria-label'))`)
+  const lastPins = () => js(`(() => { const c = calls().filter(x => x[0] === 'setSettings' && 'pins' in x[1]); return c.length ? c[c.length - 1][1].pins : 'none' })()`)
+  await test('dock: reset dock restores defaults', async () => { await openSettings(); await js(`click([...document.querySelectorAll('.settings button')].find(b => b.textContent === 'Reset to defaults'))`); await wait(300); return (await has('setSettings', { pins: null })) && (await pinnedLabels()).length === 7 })
+  await test('dock: right-click an unpinned app offers Pin to dock', async () => { await rclick('Claude'); await wait(200); return (await js(`[...document.querySelectorAll('.ctx button')].map(b => b.textContent).join('|')`)) === 'Pin to dock' })
+  await test('dock: Pin to dock moves it into the pinned group + toast', async () => {
+    await rclick('Claude'); await wait(200); await menuBtn('Pin to dock'); await wait(400)
+    const saved = (await lastPins()).some((p) => p.label === 'Claude' && p.exe === 'C:\\claude.exe' && p.id === 'c:c:\\claude.exe')
+    return saved && (await pinnedLabels()).includes('Claude') && !(await extraLabels()).includes('Claude') && (await js(`document.querySelector('.toast')?.textContent`)) === 'Pinned Claude'
+  })
+  await test('dock: pinned custom app (running) focuses its window', async () => { await js(`click(byLabel('Claude'))`); return has('focus', 14) })
+  await test('dock: pinned apps offer Unpin + Move left (Claude is last)', async () => { await rclick('Claude'); await wait(200); const t = await js(`[...document.querySelectorAll('.ctx button')].map(b => b.textContent).join('|')`); await js(`esc()`); return t === 'Unpin from dock|Move left' })
+  await test('dock: Unpin sends the app back to unpinned running apps', async () => { await rclick('Claude'); await wait(200); await menuBtn('Unpin from dock'); await wait(400); return !(await pinnedLabels()).includes('Claude') && (await extraLabels()).includes('Claude') })
+  await test('dock: unpin a built-in app (Music) removes its tile', async () => { await rclick('Music'); await wait(200); await menuBtn('Unpin from dock'); await wait(400); return !(await pinnedLabels()).includes('Music') && (await lastPins()).every((p) => p.id !== 'music') })
+  await test('dock: Move right reorders pinned apps', async () => {
+    const before = await pinnedLabels()
+    await rclick(before[0]); await wait(200); await menuBtn('Move right'); await wait(400)
+    const after = await pinnedLabels()
+    return after[0] === before[1] && after[1] === before[0]
+  })
+  await test('dock: Move left reorders pinned apps', async () => {
+    const before = await pinnedLabels()
+    await rclick(before[1]); await wait(200); await menuBtn('Move left'); await wait(400)
+    const after = await pinnedLabels()
+    return after[0] === before[1] && after[1] === before[0]
+  })
+  await test('dock: first pinned app has no Move left; sys buttons have no menu', async () => {
+    const first = (await pinnedLabels())[0]
+    await rclick(first); await wait(200); const t = await js(`[...document.querySelectorAll('.ctx button')].map(b => b.textContent).join('|')`); await js(`esc()`); await wait(150)
+    await rclick('Start'); await wait(200); const none = !(await js(`!!document.querySelector('.ctx')`))
+    return !t.includes('Move left') && none
+  })
+  await test('dock: menu closes on Escape', async () => { await rclick('Browser'); await wait(200); await js(`esc()`); await wait(200); return !(await js(`!!document.querySelector('.ctx')`)) })
+  await test('dock: menu closes on outside click', async () => { await rclick('Browser'); await wait(200); await js(`document.querySelector('.strip').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))`); await wait(200); return !(await js(`!!document.querySelector('.ctx')`)) })
+  await test('start menu: right-click app -> Pin to dock resolves + pins it', async () => {
+    await js(`click(byLabel('Start'))`); await wait(550)
+    await js(`document.querySelector('.aitem').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 600, clientY: 500 }))`); await wait(250)
+    await menuBtn('Pin to dock'); await wait(500)
+    const pins = await lastPins()
+    return (await has('resolveApp', 'C:/fake/Calculator.lnk')) && pins.some((p) => p.label === 'Calculator' && p.exe === 'C:/fake/Calculator.exe' && p.lnk === 'C:/fake/Calculator.lnk')
+  })
+  await test('dock: pinned-but-not-running app launches on click', async () => { await js(`esc()`); await wait(200); await js(`click(byLabel('Calculator'))`); return js(`calls().some(c => c[0] === 'launchPin' && c[1] === 'c:c:/fake/calculator.exe')`) })
+  await test('dock: pinning an already-pinned app does not duplicate', async () => {
+    await js(`click(byLabel('Start'))`); await wait(550)
+    await js(`document.querySelector('.aitem').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 600, clientY: 500 }))`); await wait(250)
+    await menuBtn('Pin to dock'); await wait(400)
+    return (await pinnedLabels()).filter((l) => l === 'Calculator').length === 1 && (await js(`document.querySelector('.toast')?.textContent.includes('already')`))
+  })
 
   const fails = results.filter(([, r]) => r !== 'PASS')
   console.log('\n' + results.map(([n, r]) => `${r === 'PASS' ? 'PASS' : 'FAIL'}  ${n}${r === 'PASS' ? '' : '  -> ' + r}`).join('\n'))

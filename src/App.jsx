@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { SYS, buildDock } from './data.js'
+import { SYS, APPS, buildDock, defaultPins, customPinId, exeName } from './data.js'
 import { useIntro, useEscape } from './motion.js'
 import { applyLook } from './theme.js'
 import { useLive, useSettings, useWeather, useTray } from './hooks.js'
@@ -37,7 +37,35 @@ export default function App() {
     return () => window.removeEventListener('mousemove', onMove)
   }, [])
 
-  const dock = useMemo(() => buildDock(wins.windows, wins.activeId), [wins])
+  const pins = useMemo(() => (Array.isArray(settings.pins) ? settings.pins : defaultPins()), [settings.pins])
+  const dock = useMemo(() => buildDock(wins.windows, wins.activeId, pins), [wins, pins])
+
+  // Short confirmation near the dock ("Pinned Spotify").
+  const [toast, setToast] = useState(null)
+  const say = (text) => { setToast(text); clearTimeout(say.t); say.t = setTimeout(() => setToast(null), 2600) }
+
+  const pinEntry = (entry) => {
+    if (pins.some((p) => p.id === entry.id)) return say(entry.label + ' is already on the dock')
+    // A built-in tile (Browser, Code...) already covers apps it recognizes, so don't add a duplicate.
+    const dup = APPS.find((b) => pins.some((p) => p.builtin && p.id === b.id) && entry.exe && b.match.test(exeName(entry.exe)))
+    if (dup) return say(entry.label + ' is already on the dock as ' + dup.label)
+    update({ pins: [...pins, entry] })
+    say('Pinned ' + entry.label)
+  }
+  const onPin = (item) => pinEntry({ id: customPinId(item.exe), label: item.label, exe: item.exe })
+  const onPinApp = async (app) => { // from the Start menu: resolve the shortcut to its real program
+    const r = await window.prism?.resolveApp(app.path)
+    const exe = r && r.target
+    pinEntry({ id: customPinId(exe || app.path), label: app.name, exe: exe || null, lnk: app.path })
+  }
+  const onUnpin = (item) => { update({ pins: pins.filter((p) => p.id !== item.id) }); say('Unpinned ' + item.label) }
+  const onMove = (item, dir) => {
+    const i = pins.findIndex((p) => p.id === item.id), j = i + dir
+    if (i < 0 || j < 0 || j >= pins.length) return
+    const next = pins.slice(); [next[i], next[j]] = [next[j], next[i]]
+    update({ pins: next })
+  }
+
 
   const onApp = (app) => {
     if (app.running) {
@@ -45,6 +73,8 @@ export default function App() {
       const ws = app.windows
       const i = ws.findIndex((w) => w.id === wins.activeId)
       window.prism?.focus(ws[(i + 1) % ws.length].id)
+    } else if (app.custom) {
+      window.prism?.launchPin(app.id)
     } else if (!app.extra) {
       window.prism?.launch(app.id)
     }
@@ -59,12 +89,13 @@ export default function App() {
     <>
       <div className="strip" />
       <LeftIsland stats={stats} np={np} weather={weather} hasCity={!!settings.city} onSetup={() => setPanel('settings')} show={settings} />
-      <Dock sys={SYS} dock={dock} onApp={onApp} onSys={onSys} onSettings={() => setPanel('settings')} />
+      <Dock sys={SYS} dock={dock} onApp={onApp} onSys={onSys} onPin={onPin} onUnpin={onUnpin} onMove={onMove} />
       <RightIsland tray={tray} panel={panel} onPanel={toggle} onSettings={() => toggle('settings')} />
-      {panel === 'settings' && <SettingsPanel settings={settings} update={update} onClose={closePanel} />}
+      {panel === 'settings' && <SettingsPanel settings={settings} update={update} onClose={closePanel} onResetDock={() => { update({ pins: null }); say('Dock reset to defaults') }} />}
       {panel === 'quick' && <QuickPanel tray={tray} setVolume={setVolume} setMute={setMute} />}
       {panel === 'calendar' && <CalendarPanel />}
-      {(panel === 'start' || panel === 'search') && <Launcher key={panel} mode={panel} onClose={closePanel} />}
+      {(panel === 'start' || panel === 'search') && <Launcher key={panel} mode={panel} onClose={closePanel} onPin={onPinApp} />}
+      {toast && <div className="toast panel" role="status">{toast}</div>}
     </>
   )
 }

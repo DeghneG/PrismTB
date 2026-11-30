@@ -99,7 +99,7 @@ function CityPicker({ settings, update }) {
   )
 }
 
-export default function SettingsPanel({ settings, update, onClose }) {
+export default function SettingsPanel({ settings, update, onClose, onResetDock }) {
   const root = useRef(null)
   usePanelIn(root)
   return (
@@ -144,6 +144,13 @@ export default function SettingsPanel({ settings, update, onClose }) {
       <Choice label="CPU / RAM" value={!!settings.showSystem} options={onOff} onChange={(v) => update({ showSystem: v })} />
       <Choice label="Now playing" value={!!settings.showMusic} options={onOff} onChange={(v) => update({ showMusic: v })} />
       <CityPicker settings={settings} update={update} />
+
+      <div className="group-title">Dock</div>
+      <div className="row">
+        <span>Pinned apps</span>
+        <button className="seg-btn" onClick={onResetDock}>Reset to defaults</button>
+      </div>
+      <small className="hint-line">Right-click an app on the dock to pin, unpin or move it.</small>
 
       <div className="group-title">System</div>
       <Choice label="Start with Windows" value={!!settings.startAtLogin} options={onOff} onChange={(v) => update({ startAtLogin: v })} />

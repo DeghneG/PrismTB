@@ -8,6 +8,8 @@ const user32 = koffi.load('user32.dll')
 const FindWindowW = user32.func('uintptr_t __stdcall FindWindowW(str16 cls, str16 title)')
 const FindWindowExW = user32.func('uintptr_t __stdcall FindWindowExW(uintptr_t parent, uintptr_t after, str16 cls, str16 title)')
 const IsWindowVisible = user32.func('bool __stdcall IsWindowVisible(uintptr_t h)')
+const GetWindowLongW = user32.func('int32 __stdcall GetWindowLongW(uintptr_t h, int index)')
+const GWL_STYLE = -16, WS_VISIBLE = 0x10000000
 const PostMessageW = user32.func('bool __stdcall PostMessageW(uintptr_t h, uint32 m, uintptr_t w, intptr_t l)')
 const GetWindowRect = user32.func('bool __stdcall GetWindowRect(uintptr_t h, _Out_ TR_RECT *r)')
 const SetWindowPos = user32.func('bool __stdcall SetWindowPos(uintptr_t h, uintptr_t after, int x, int y, int cx, int cy, uint32 flags)')
@@ -22,7 +24,8 @@ function chevronButton() {
   if (!notify) return 0
   const btn = FindWindowExW(notify, 0, 'Button', null)
   // Windows hides this button when "always show all icons" is on (nothing is overflowing).
-  return btn && IsWindowVisible(btn) ? btn : 0
+  // Check the button's own style, not effective visibility: the whole taskbar may be hidden by PrismTB.
+  return btn && (GetWindowLongW(btn, GWL_STYLE) & WS_VISIBLE) ? btn : 0
 }
 
 function hasChevron() {
@@ -50,4 +53,8 @@ function showOverflow(anchorXPhysical, screenWidthPhysical) {
   return true
 }
 
-module.exports = { hasChevron, showOverflow }
+function overflowVisible() {
+  try { const ov = FindWindowW('NotifyIconOverflowWindow', null); return !!ov && IsWindowVisible(ov) } catch { return false }
+}
+
+module.exports = { hasChevron, showOverflow, overflowVisible }

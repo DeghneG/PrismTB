@@ -17,7 +17,7 @@ const BAR_HEIGHT = 520
 
 let win
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json')
-const DEFAULTS = { theme: 'dark', accent: '#7cc4ff', city: '', cityLat: null, cityLon: null, reserveSpace: true, hideTaskbar: false, taskbarRestoreTo: null,
+const DEFAULTS = { theme: 'dark', accent: '#7cc4ff', city: '', cityLat: null, cityLon: null, reserveSpace: true, pins: null, hideTaskbar: false, taskbarRestoreTo: null, taskbarWindowHidden: false,
   startAtLogin: false, style: 'islands', opacity: 70, blur: 40, uiScale: 1, showWeather: true, showSystem: true, showMusic: true }
 
 function loadSettings() {
@@ -205,20 +205,30 @@ if (!app.requestSingleInstanceLock()) app.quit()
 let settings
 // Opt-in: auto-hide the original taskbar. 'taskbarRestoreTo' is a marker saved to disk while we
 // are holding the taskbar hidden, so a crash can be repaired on the next launch.
+let taskbarWatch = null
+let taskbarHold = false // true while the hidden-icons flyout needs the taskbar window to exist
 function restoreTaskbar() {
-  try {
-    if (settings.taskbarRestoreTo === false) taskbar.setAutoHide(false)
-  } catch (e) { console.error('taskbar restore failed', e.message) }
-  if (settings.taskbarRestoreTo !== null) { settings.taskbarRestoreTo = null; saveSettings(settings) }
+  clearInterval(taskbarWatch); taskbarWatch = null
+  try { if (settings.taskbarWindowHidden) taskbar.setWindowsHidden(false) } catch (e) { console.error('taskbar show failed', e.message) }
+  try { if (settings.taskbarRestoreTo === false) taskbar.setAutoHide(false) } catch (e) { console.error('taskbar restore failed', e.message) }
+  if (settings.taskbarRestoreTo !== null || settings.taskbarWindowHidden) {
+    settings.taskbarRestoreTo = null
+    settings.taskbarWindowHidden = false
+    saveSettings(settings)
+  }
 }
 function applyTaskbar() {
   try {
     if (!settings.hideTaskbar) return restoreTaskbar()
     if (settings.taskbarRestoreTo === null && !taskbar.isAutoHide()) {
       settings.taskbarRestoreTo = false // it was NOT auto-hide before us; remember that
-      saveSettings(settings)
     }
+    settings.taskbarWindowHidden = true // marker first, so a crash right after still gets repaired on next launch
+    saveSettings(settings)
     taskbar.setAutoHide(true)
+    taskbar.setWindowsHidden(true)
+    // Windows re-shows the taskbar after explorer restarts or when an app flashes; keep it hidden.
+    if (!taskbarWatch) taskbarWatch = setInterval(() => { try { if (!taskbarHold && taskbar.anyVisible()) taskbar.setWindowsHidden(true) } catch {} }, 1000)
   } catch (e) { console.error('taskbar hide failed', e.message) }
 }
 
@@ -276,13 +286,25 @@ app.whenReady().then(() => {
   ipcMain.handle('apps:list', () => scanApps())
   const exeIconCache = new Map()
   ipcMain.handle('exe:icon', async (_e, p) => {
-    if (!knownExes.has(p)) return null
+    const pinned = new Set((settings.pins || []).flatMap((e) => [e.exe, e.lnk].filter(Boolean)))
+    if (!knownExes.has(p) && !pinned.has(p) && !knownApps.has(p)) return null
     if (exeIconCache.has(p)) return exeIconCache.get(p)
     try {
       const url = (await app.getFileIcon(p, { size: 'large' })).toDataURL()
       exeIconCache.set(p, url)
       return url
     } catch { return null }
+  })
+  // Pinned (non-built-in) apps: launch only entries that are in the saved pinned list.
+  ipcMain.on('pin:launch', (_e, id) => {
+    const e = (settings.pins || []).find((p) => p && p.id === id && !p.builtin)
+    const target = e && (e.lnk || e.exe)
+    if (typeof target === 'string' && fs.existsSync(target)) shell.openPath(target)
+  })
+  // Resolve a Start Menu shortcut to the program it launches (so running windows can be matched to the pin).
+  ipcMain.handle('apps:resolve', (_e, lnk) => {
+    if (!knownApps.has(lnk)) return null
+    try { return { target: shell.readShortcutLink(lnk).target || null } } catch { return null }
   })
   ipcMain.handle('apps:icon', async (_e, p) => {
     if (!knownApps.has(p)) return null
@@ -338,7 +360,33 @@ app.whenReady().then(() => {
     const sf = d.scaleFactor
     // Windows closes its flyout if it can't take focus, so let go of the foreground first.
     win?.blur()
-    setTimeout(() => tray.showOverflow(typeof screenX === 'number' ? Math.round(screenX * sf) : undefined, Math.round(d.bounds.width * sf)), 60)
+    const anchor = typeof screenX === 'number' ? Math.round(screenX * sf) : undefined
+    const widthPx = Math.round(d.bounds.width * sf)
+    // Windows ignores the chevron while the taskbar window is hidden, so bring it back (it stays off-screen
+    // under auto-hide) just for the flyout, then hide it again once the flyout closes.
+    const hidden = settings.taskbarWindowHidden
+    if (hidden) { taskbarHold = true; try { taskbar.setWindowsHidden(false) } catch {} }
+    const finish = () => {
+      taskbarHold = false
+      try { if (settings.taskbarWindowHidden) taskbar.setWindowsHidden(true) } catch {}
+    }
+    // The tray needs a moment to lay out after being un-hidden, so retry until the flyout is really open.
+    const attempt = (n) => {
+      tray.showOverflow(anchor, widthPx)
+      setTimeout(() => {
+        if (!tray.overflowVisible() && n < 3) return attempt(n + 1)
+        if (!hidden) return
+        let seen = tray.overflowVisible(), ticks = 0
+        const poll = setInterval(() => {
+          ticks++
+          const vis = tray.overflowVisible()
+          if (vis) seen = true
+          // closed after being open, never opened, or gave up after ~10s: put the taskbar back out of sight
+          if ((seen && !vis) || (!seen && ticks > 4) || ticks > 40) { clearInterval(poll); finish() }
+        }, 250)
+      }, 420)
+    }
+    setTimeout(() => attempt(1), 160)
   })
   ipcMain.on('take-focus', () => { win?.focus(); win?.webContents.focus() })
 

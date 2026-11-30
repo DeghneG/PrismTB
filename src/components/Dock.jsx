@@ -1,18 +1,18 @@
 import { useEffect, useState } from 'react'
 
-// App icons are fetched once per exe and cached for the session.
+// App icons are fetched once per path and cached for the session.
 const exeIcons = new Map()
-function useExeIcon(exe) {
-  const [src, setSrc] = useState(exe ? exeIcons.get(exe) || null : null)
+function useExeIcon(path) {
+  const [src, setSrc] = useState(path ? exeIcons.get(path) || null : null)
   useEffect(() => {
-    if (!exe || src || !window.prism?.exeIcon) return
+    if (!path || src || !window.prism?.exeIcon) return
     let dead = false
-    window.prism.exeIcon(exe).then((u) => {
-      if (u) exeIcons.set(exe, u)
+    window.prism.exeIcon(path).then((u) => {
+      if (u) exeIcons.set(path, u)
       if (!dead) setSrc(u)
     })
     return () => { dead = true }
-  }, [exe, src])
+  }, [path, src])
   return src
 }
 
@@ -32,24 +32,42 @@ function Preview({ app, thumbs }) {
   )
 }
 
-function Slot({ item, sys, onClick }) {
-  const icon = useExeIcon(item.extra ? item.exe : null)
+// Right-click menu: pin an unpinned app, or unpin / reorder a pinned one.
+function SlotMenu({ item, index, count, onPin, onUnpin, onMove, close }) {
+  const act = (fn) => () => { fn(); close() }
+  return (
+    <div className="ctx panel" role="menu" aria-label={item.label + ' options'}>
+      <div className="ctx-title">{item.label}</div>
+      {item.extra && <button role="menuitem" onClick={act(() => onPin(item))}>Pin to dock</button>}
+      {item.pinned && <button role="menuitem" onClick={act(() => onUnpin(item))}>Unpin from dock</button>}
+      {item.pinned && index > 0 && <button role="menuitem" onClick={act(() => onMove(item, -1))}>Move left</button>}
+      {item.pinned && index < count - 1 && <button role="menuitem" onClick={act(() => onMove(item, 1))}>Move right</button>}
+    </div>
+  )
+}
+
+function Slot({ item, sys, onClick, menu }) {
+  const neutral = !sys && (item.extra || item.custom)
+  const icon = useExeIcon(neutral ? item.iconPath : null)
   const [thumbs, setThumbs] = useState({})
   const loadThumbs = () => {
     if (!window.prism || !item.windows?.length) return
     window.prism.getThumbs(item.windows.slice(0, 4).map((w) => w.id)).then(setThumbs)
   }
-  const cls = 'slot' + (item.running ? ' open' : '') + (item.active ? ' active' : '')
+  const open = menu && menu.openId === item.id
+  const cls = 'slot' + (item.running ? ' open' : '') + (item.active ? ' active' : '') + (open ? ' menu-open' : '')
   const style = sys ? undefined : { '--g1': item.g1, '--g2': item.g2 }
   return (
     <div className={cls} onMouseEnter={loadThumbs}>
       <button
-        className={'tb-btn' + (sys ? ' sys' : '') + (item.extra ? ' extra' : '') + (item.active ? ' active' : '')}
+        className={'tb-btn' + (sys ? ' sys' : '') + (neutral ? ' extra' : '') + (item.active ? ' active' : '')}
         style={style}
         aria-label={item.label}
+        aria-haspopup={menu ? 'menu' : undefined}
         onClick={onClick}
+        onContextMenu={menu ? (e) => { e.preventDefault(); menu.setOpenId(open ? null : item.id) } : undefined}
       >
-        {item.extra && icon ? (
+        {neutral && icon ? (
           <img className="app-icon" src={icon} alt="" draggable="false" />
         ) : item.letter ? (
           <span className="letter">{item.letter}</span>
@@ -62,24 +80,39 @@ function Slot({ item, sys, onClick }) {
       {!sys && <span className="pill" />}
       <div className="tip">{item.label}</div>
       {item.running && item.windows?.length > 0 && <Preview app={item} thumbs={thumbs} />}
+      {open && <SlotMenu item={item} index={menu.index} count={menu.count} onPin={menu.onPin} onUnpin={menu.onUnpin} onMove={menu.onMove} close={() => menu.setOpenId(null)} />}
     </div>
   )
 }
 
-export default function Dock({ sys, dock, onApp, onSys }) {
+export default function Dock({ sys, dock, onApp, onSys, onPin, onUnpin, onMove }) {
+  const [openId, setOpenId] = useState(null)
+
+  // The menu closes on any click outside it, on Escape, or when the bar loses focus.
+  useEffect(() => {
+    if (!openId) return
+    const down = (e) => { if (!e.target.closest('.ctx')) setOpenId(null) }
+    const key = (e) => e.key === 'Escape' && setOpenId(null)
+    document.addEventListener('mousedown', down, true)
+    window.addEventListener('keydown', key)
+    const off = window.prism?.onBlur(() => setOpenId(null))
+    return () => { document.removeEventListener('mousedown', down, true); window.removeEventListener('keydown', key); off?.() }
+  }, [openId])
+
+  const menuFor = (index, count) => ({ openId, setOpenId, index, count, onPin, onUnpin, onMove })
   return (
     <nav className="island dock" aria-label="PrismTB dock">
       <div className="group">
         {sys.map((a) => <Slot key={a.id} item={a} sys onClick={() => onSys(a)} />)}
       </div>
       <span className="sep" />
-      <div className="group">
-        {dock.pinned.map((a) => <Slot key={a.id} item={a} onClick={() => onApp(a)} />)}
+      <div className="group" data-group="pinned">
+        {dock.pinned.map((a, i) => <Slot key={a.id} item={a} onClick={() => onApp(a)} menu={menuFor(i, dock.pinned.length)} />)}
       </div>
       {dock.extras.length > 0 && <span className="sep" />}
       {dock.extras.length > 0 && (
-        <div className="group">
-          {dock.extras.map((a) => <Slot key={a.id} item={a} onClick={() => onApp(a)} />)}
+        <div className="group" data-group="extras">
+          {dock.extras.map((a) => <Slot key={a.id} item={a} onClick={() => onApp(a)} menu={menuFor(0, 0)} />)}
         </div>
       )}
     </nav>

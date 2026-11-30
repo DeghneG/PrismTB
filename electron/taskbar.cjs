@@ -11,6 +11,11 @@ const shell32 = koffi.load('shell32.dll')
 const FindWindowW = user32.func('uintptr_t __stdcall FindWindowW(str16 cls, str16 title)')
 const SHAppBarMessage = shell32.func('uintptr_t __stdcall SHAppBarMessage(uint32 msg, _Inout_ TB_APPBARDATA *data)')
 
+const FindWindowExW = user32.func('uintptr_t __stdcall FindWindowExW(uintptr_t parent, uintptr_t after, str16 cls, str16 title)')
+const ShowWindow = user32.func('bool __stdcall ShowWindow(uintptr_t h, int cmd)')
+const IsWindowVisible = user32.func('bool __stdcall IsWindowVisible(uintptr_t h)')
+const SW_HIDE = 0, SW_SHOWNA = 8
+
 const ABM_GETSTATE = 4, ABM_SETSTATE = 10
 const ABS_AUTOHIDE = 1, ABS_ALWAYSONTOP = 2
 
@@ -33,4 +38,21 @@ function setAutoHide(on) {
   SHAppBarMessage(ABM_SETSTATE, data({ lParam: next | ABS_ALWAYSONTOP }))
 }
 
-module.exports = { isAutoHide, setAutoHide }
+// Auto-hide alone still lets the taskbar pop up (screen-edge hover, flashing apps, focus), which would cover
+// PrismTB. Hiding the taskbar windows themselves keeps it gone; the caller re-asserts it and restores on exit.
+function taskbarWindows() {
+  const out = []
+  const primary = FindWindowW('Shell_TrayWnd', null)
+  if (primary) out.push(primary)
+  let h = 0
+  for (let i = 0; i < 8; i++) { // secondary monitors
+    h = FindWindowExW(0, h, 'Shell_SecondaryTrayWnd', null)
+    if (!h) break
+    out.push(h)
+  }
+  return out
+}
+function anyVisible() { return taskbarWindows().some((h) => IsWindowVisible(h)) }
+function setWindowsHidden(hide) { taskbarWindows().forEach((h) => ShowWindow(h, hide ? SW_HIDE : SW_SHOWNA)) }
+
+module.exports = { isAutoHide, setAutoHide, anyVisible, setWindowsHidden }
