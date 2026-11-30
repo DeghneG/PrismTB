@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { PIXEL } from '../pixel.js'
 
 // App icons are fetched once per path and cached for the session.
 const exeIcons = new Map()
@@ -92,6 +93,7 @@ function Slot({ item, sys, onClick, menu, forced, discord }) {
         className={'tb-btn' + (sys ? ' sys' : '') + (neutral ? ' extra' : '') + (item.active ? ' active' : '')}
         style={style}
         aria-label={item.label}
+        data-app={item.id}
         aria-haspopup={menu ? 'menu' : undefined}
         onClick={onClick}
         onContextMenu={menu ? (e) => { e.preventDefault(); menu.setOpenId(open ? null : item.id) } : undefined}
@@ -101,9 +103,12 @@ function Slot({ item, sys, onClick, menu, forced, discord }) {
         ) : item.letter ? (
           <span className="letter">{item.letter}</span>
         ) : (
-          <svg viewBox="0 0 24 24" className={item.fill ? 'start' : undefined}>
-            <path d={item.d} />
-          </svg>
+          <>
+            <svg viewBox="0 0 24 24" className={'line' + (item.fill ? ' start' : '')}>
+              <path d={item.d} />
+            </svg>
+            {PIXEL[item.id] && <svg viewBox="0 0 11 11" className="px" shapeRendering="crispEdges" aria-hidden="true"><path d={PIXEL[item.id]} /></svg>}
+          </>
         )}
       </button>
       {!sys && <span className="pill" />}

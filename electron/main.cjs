@@ -24,13 +24,14 @@ const { execFile, spawn } = require('child_process')
 const BAR_HEIGHT = 520
 
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json')
-const DEFAULTS = { theme: 'dark', accent: '#7cc4ff', city: '', cityLat: null, cityLon: null, reserveSpace: true, bars: 'all', discordKeys: { mute: null, deafen: null }, pins: null, hideTaskbar: false, taskbarRestoreTo: null, taskbarWindowHidden: false,
+const DEFAULTS = { theme: 'dark', accent: '#7cc4ff', city: '', cityLat: null, cityLon: null, reserveSpace: true, skin: 'none', bars: 'all', discordKeys: { mute: null, deafen: null }, pins: null, hideTaskbar: false, taskbarRestoreTo: null, taskbarWindowHidden: false,
   startAtLogin: false, style: 'islands', opacity: 70, blur: 40, uiScale: 1, reduceMotion: false, showWeather: true, showSystem: true, showMusic: true }
 
 function loadSettings() {
   try {
     const s = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8').replace(/^﻿/, '')) }
-    if (s.theme !== 'dark' && s.theme !== 'light') s.theme = 'dark' // the Retro theme was removed
+    if (s.theme !== 'dark' && s.theme !== 'light') s.theme = 'dark' // the old Retro theme was removed
+    if (!['none', 'mono-black', 'mono-white', 'camo', 'retro-8bit', 'christmas'].includes(s.skin)) s.skin = 'none'
     return s
   }
   catch { return { ...DEFAULTS } }

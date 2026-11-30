@@ -23,7 +23,7 @@ export function useLive() {
 }
 
 export function useSettings() {
-  const [s, setS] = useState({ theme: 'dark', accent: '#7cc4ff', city: '', pins: null, cityLat: null, cityLon: null, reserveSpace: true, bars: 'all', discordKeys: { mute: null, deafen: null }, hideTaskbar: false, startAtLogin: false, style: 'islands', opacity: 70, blur: 40, uiScale: 1, reduceMotion: false, showWeather: true, showSystem: true, showMusic: true })
+  const [s, setS] = useState({ theme: 'dark', accent: '#7cc4ff', city: '', pins: null, cityLat: null, cityLon: null, reserveSpace: true, skin: 'none', bars: 'all', discordKeys: { mute: null, deafen: null }, hideTaskbar: false, startAtLogin: false, style: 'islands', opacity: 70, blur: 40, uiScale: 1, reduceMotion: false, showWeather: true, showSystem: true, showMusic: true })
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem('prism-settings') || 'null')

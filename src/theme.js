@@ -5,6 +5,9 @@ const BASE = {
   light: { top: [255, 255, 255], bottom: [238, 243, 255], a: [0.8, 0.7] },
 }
 
+export const SKINS = [['none', 'Default'], ['mono-black', 'Mono Black'], ['mono-white', 'Mono White'], ['camo', 'Camo'], ['retro-8bit', 'Retro 8-bit'], ['christmas', 'Christmas']]
+const SKIN_IDS = SKINS.map(([id]) => id)
+
 export const DEFAULT_LOOK = { theme: 'dark', accent: '#7cc4ff', style: 'islands', opacity: 70, blur: 40, uiScale: 1 }
 
 // opts.zoom === false: leave the page zoom alone (the website zooms only the demo bar)
@@ -18,10 +21,17 @@ export function applyLook(s, opts = {}) {
   // opts.target: scope the look to one element (several bars on one page); default is the whole page
   const root = opts.target || document.documentElement
   root.dataset.theme = themeName
-  root.dataset.style = s.style || 'islands'
+  // A skin brings its own colours and is always a full-width bar.
+  const skin = SKIN_IDS.includes(s.skin) && s.skin !== 'none' ? s.skin : null
+  if (skin) root.dataset.skin = skin; else delete root.dataset.skin
+  root.dataset.style = skin ? 'bar' : s.style || 'islands'
   root.dataset.reduceMotion = String(!!s.reduceMotion)
-  root.style.setProperty('--accent', s.accent)
-  root.style.setProperty('--glass', `linear-gradient(180deg, ${rgba(t.top, al[0])}, ${rgba(t.bottom, al[1])})`)
-  root.style.setProperty('--blur', `${Math.max(0, Number(s.blur) || 0)}px`)
+  if (skin) {
+    ;['--accent', '--glass', '--blur'].forEach((p) => root.style.removeProperty(p)) // the skin's own CSS supplies them
+  } else {
+    root.style.setProperty('--accent', s.accent)
+    root.style.setProperty('--glass', `linear-gradient(180deg, ${rgba(t.top, al[0])}, ${rgba(t.bottom, al[1])})`)
+    root.style.setProperty('--blur', `${Math.max(0, Number(s.blur) || 0)}px`)
+  }
   if (opts.zoom !== false && !opts.target) root.style.zoom = String(Number(s.uiScale) || 1)
 }

@@ -6,7 +6,7 @@ const subs = {}
 const rec = (name, ret) => (...a) => { calls.push([name, ...a]); return ret === undefined ? undefined : (typeof ret === 'function' ? ret(...a) : ret) }
 const sub = (ch) => (cb) => { (subs[ch] ||= []).push(cb); return () => {} }
 const apps = ['Calculator', 'Google Chrome', 'Notepad', 'Paint', 'Spotify', 'Visual Studio Code', 'Word', 'Excel'].map((n) => ({ name: n, path: 'C:/fake/' + n + '.lnk' }))
-let settings = { theme: 'dark', accent: '#7cc4ff', city: '', reserveSpace: true, bars: 'all', discordKeys: { mute: null, deafen: null }, hideTaskbar: false, startAtLogin: false, style: 'islands', opacity: 70, blur: 40, uiScale: 1, reduceMotion: false, showWeather: true, showSystem: true, showMusic: true }
+let settings = { theme: 'dark', accent: '#7cc4ff', city: '', reserveSpace: true, skin: 'none', bars: 'all', discordKeys: { mute: null, deafen: null }, hideTaskbar: false, startAtLogin: false, style: 'islands', opacity: 70, blur: 40, uiScale: 1, reduceMotion: false, showWeather: true, showSystem: true, showMusic: true }
 contextBridge.exposeInMainWorld('prism', {
   setIgnoreMouse: (v) => { ignoreCalls.push(v) },
   getSettings: () => Promise.resolve(settings),

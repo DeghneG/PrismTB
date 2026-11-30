@@ -41,7 +41,7 @@ export default function App({ embedded = false, settings: extSettings, onSetting
   useLayoutEffect(() => {
     applyLook(settings, { zoom: !embedded, target: scoped ? rootRef.current : undefined })
     if (!window.prism && !embedded) document.body.classList.add('web')
-  }, [settings.theme, settings.accent, settings.style, settings.opacity, settings.blur, settings.uiScale, settings.reduceMotion])
+  }, [settings.theme, settings.accent, settings.style, settings.opacity, settings.blur, settings.uiScale, settings.reduceMotion, settings.skin])
 
   // Click-through: only capture the mouse while over an interactive surface.
   useEffect(() => {
