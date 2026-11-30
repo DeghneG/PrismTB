@@ -8,7 +8,8 @@ const BASE = {
 
 export const DEFAULT_LOOK = { theme: 'dark', accent: '#7cc4ff', style: 'islands', opacity: 70, blur: 40, uiScale: 1 }
 
-export function applyLook(s) {
+// opts.zoom === false: leave the page zoom alone (the website zooms only the demo bar)
+export function applyLook(s, opts = {}) {
   const t = BASE[s.theme] || BASE.dark
   const k = (Number(s.opacity) || 0) / 70
   const al = t.a.map((a) => Math.max(0, Math.min(1, a * k)).toFixed(3))
@@ -20,5 +21,5 @@ export function applyLook(s) {
   root.style.setProperty('--accent', s.accent)
   root.style.setProperty('--glass', `linear-gradient(180deg, ${rgba(t.top, al[0])}, ${rgba(t.bottom, al[1])})`)
   root.style.setProperty('--blur', `${Math.max(0, Number(s.blur) || 0)}px`)
-  root.style.zoom = String(Number(s.uiScale) || 1)
+  if (opts.zoom !== false) root.style.zoom = String(Number(s.uiScale) || 1)
 }

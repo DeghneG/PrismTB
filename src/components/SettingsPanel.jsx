@@ -99,13 +99,13 @@ function CityPicker({ settings, update }) {
   )
 }
 
-export default function SettingsPanel({ settings, update, onClose, onResetDock }) {
+export default function SettingsPanel({ settings, update, onClose, onResetDock, embedded = false }) {
   const root = useRef(null)
   usePanelIn(root)
   return (
     <div ref={root} className="panel settings" role="dialog" aria-label="PrismTB settings">
       <div className="row head">
-        <b>PrismTB settings</b>
+        <b>{embedded ? 'Try the looks' : 'PrismTB settings'}</b>
         <button className="chip close" aria-label="Close" onClick={onClose}><Close /></button>
       </div>
 
@@ -142,6 +142,8 @@ export default function SettingsPanel({ settings, update, onClose, onResetDock }
       <Choice label="Reduce motion" value={!!settings.reduceMotion} options={onOff} onChange={(v) => update({ reduceMotion: v })} />
       <small className="hint-line">Stops animations and the hover pop. Also on automatically if Windows animations are off.</small>
 
+      {!embedded && (
+        <>
       <div className="group-title">Left island</div>
       <Choice label="Weather" value={!!settings.showWeather} options={onOff} onChange={(v) => update({ showWeather: v })} />
       <Choice label="CPU / RAM" value={!!settings.showSystem} options={onOff} onChange={(v) => update({ showSystem: v })} />
@@ -166,6 +168,8 @@ export default function SettingsPanel({ settings, update, onClose, onResetDock }
         <small>City suggestions and weather use Open-Meteo; only the text you type is sent.</small>
         {window.prism && <button className="seg-btn danger" onClick={() => window.prism.quit()}>Quit PrismTB</button>}
       </div>
+        </>
+      )}
     </div>
   )
 }

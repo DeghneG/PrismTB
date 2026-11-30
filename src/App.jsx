@@ -10,10 +10,19 @@ import SettingsPanel from './components/SettingsPanel.jsx'
 import Launcher from './components/Launcher.jsx'
 import { QuickPanel, CalendarPanel } from './components/TrayPanels.jsx'
 
-export default function App() {
-  const [settings, update] = useSettings()
-  const { stats, wins, np } = useLive()
-  const weather = useWeather(settings.showWeather ? settings.city : '', settings.cityLat, settings.cityLon)
+// Embedded mode (the website): settings are owned by the host page, and demo data stands in for the live system.
+//   settings / onSettings: controlled look. demo: { stats, np, weather }.
+export default function App({ embedded = false, settings: extSettings, onSettings, demo } = {}) {
+  const [ownSettings, ownUpdate] = useSettings()
+  const settings = extSettings ?? ownSettings
+  const update = extSettings ? onSettings : ownUpdate
+  const live = useLive()
+  const wins = live.wins
+  const stats = demo?.stats ?? live.stats
+  const np = demo?.np ?? live.np
+  const liveWeather = useWeather(settings.showWeather ? settings.city : '', settings.cityLat, settings.cityLon)
+  const weather = demo?.weather ?? liveWeather
+  const [demoActive, setDemoActive] = useState(null) // embedded: clicking an app lights it up
   const [panel, setPanel] = useState(null) // 'settings' | 'start' | 'search' | 'quick' | 'calendar' | null
   const closePanel = useCallback(() => setPanel(null), [])
   useIntro()
@@ -25,8 +34,8 @@ export default function App() {
   useEffect(() => (panel ? window.prism?.onBlur(closePanel) : undefined), [panel, closePanel])
 
   useEffect(() => {
-    applyLook(settings)
-    if (!window.prism) document.body.classList.add('web')
+    applyLook(settings, { zoom: !embedded })
+    if (!window.prism && !embedded) document.body.classList.add('web')
   }, [settings.theme, settings.accent, settings.style, settings.opacity, settings.blur, settings.uiScale, settings.reduceMotion])
 
   // Click-through: only capture the mouse while over an interactive surface.
@@ -37,8 +46,19 @@ export default function App() {
     return () => window.removeEventListener('mousemove', onMove)
   }, [])
 
+  // Embedded: the host page can open a panel ('start', 'quick'...) and a click elsewhere closes it.
+  useEffect(() => {
+    if (!embedded) return
+    const open = (e) => setPanel(e.detail || null)
+    const away = (e) => { if (!e.target.closest('.panel, .island, [data-keep-panel]')) setPanel(null) }
+    window.addEventListener('prismtb:panel', open)
+    document.addEventListener('mousedown', away)
+    return () => { window.removeEventListener('prismtb:panel', open); document.removeEventListener('mousedown', away) }
+  }, [embedded])
+
   const pins = useMemo(() => (Array.isArray(settings.pins) ? settings.pins : defaultPins()), [settings.pins])
-  const dock = useMemo(() => buildDock(wins.windows, wins.activeId, pins), [wins, pins])
+  const activeId = embedded && demoActive != null ? demoActive : wins.activeId
+  const dock = useMemo(() => buildDock(wins.windows, activeId, pins), [wins, pins, activeId])
 
   // Short confirmation near the dock ("Pinned Spotify").
   const [toast, setToast] = useState(null)
@@ -68,6 +88,7 @@ export default function App() {
 
 
   const onApp = (app) => {
+    if (embedded) { setDemoActive(app.windows?.[0]?.id ?? null); return }
     if (app.running) {
       // Focus the first window; if one is already active, cycle to the next.
       const ws = app.windows
@@ -91,10 +112,10 @@ export default function App() {
       <LeftIsland stats={stats} np={np} weather={weather} hasCity={!!settings.city} onSetup={() => setPanel('settings')} show={settings} />
       <Dock sys={SYS} dock={dock} onApp={onApp} onSys={onSys} onPin={onPin} onUnpin={onUnpin} onMove={onMove} />
       <RightIsland tray={tray} panel={panel} onPanel={toggle} onSettings={() => toggle('settings')} />
-      {panel === 'settings' && <SettingsPanel settings={settings} update={update} onClose={closePanel} onResetDock={() => { update({ pins: null }); say('Dock reset to defaults') }} />}
+      {panel === 'settings' && <SettingsPanel embedded={embedded} settings={settings} update={update} onClose={closePanel} onResetDock={() => { update({ pins: null }); say('Dock reset to defaults') }} />}
       {panel === 'quick' && <QuickPanel tray={tray} setVolume={setVolume} setMute={setMute} />}
       {panel === 'calendar' && <CalendarPanel />}
-      {(panel === 'start' || panel === 'search') && <Launcher key={panel} mode={panel} onClose={closePanel} onPin={onPinApp} />}
+      {(panel === 'start' || panel === 'search') && <Launcher key={panel} embedded={embedded} mode={panel} onClose={closePanel} onPin={onPinApp} />}
       {toast && <div className="toast panel" role="status">{toast}</div>}
     </>
   )

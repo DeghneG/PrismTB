@@ -3,3 +3,7 @@ dist/
 qa-out/
 *.log
 release/
+website/dist/
+.impeccable/review/
+.impeccable/mocks/
+.impeccable/questions/

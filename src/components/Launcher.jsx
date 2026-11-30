@@ -45,7 +45,7 @@ function tryMath(q) {
   } catch { return null }
 }
 
-export default function Launcher({ mode, onClose, onPin }) {
+export default function Launcher({ mode, onClose, onPin, embedded = false }) {
   const [apps, setApps] = useState([])
   const [q, setQ] = useState('')
   const [sel, setSel] = useState(0)
@@ -175,7 +175,7 @@ export default function Launcher({ mode, onClose, onPin }) {
         </div>
       )}
 
-      {mode === 'start' && !query && (
+      {mode === 'start' && !query && !embedded && (
         <div className="power">
           {['lock', 'sleep', 'restart', 'shutdown'].map((a) => (
             <button key={a} className={'seg-btn' + (confirm === a ? ' danger' : '')} onClick={() => power(a)}>
