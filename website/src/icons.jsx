@@ -16,21 +16,28 @@ export const Windows = (p) => (
   </svg>
 )
 
-// The app icon: a glass prism splitting a beam into the four accent colours.
+// The official PrismTB logo (logo/logo.svg): a prism, a split beam, and the letters TB cut into the glass.
 export function PrismMark({ size = 30 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 512 512" aria-hidden="true">
-      <defs>
-        <linearGradient id="pm-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2c3354" /><stop offset="1" stopColor="#121628" /></linearGradient>
-        <linearGradient id="pm-glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".55" /><stop offset="1" stopColor="#fff" stopOpacity=".12" /></linearGradient>
-      </defs>
-      <rect width="512" height="512" rx="112" fill="url(#pm-bg)" />
-      <polygon points="40,262 200,248 200,262 40,276" fill="#fff" fillOpacity=".8" />
-      <polygon points="318,250 470,168 470,198" fill="#7cc4ff" />
-      <polygon points="318,254 470,214 470,244" fill="#9be564" />
-      <polygon points="318,258 470,262 470,292" fill="#ffb454" />
-      <polygon points="318,262 470,310 470,340" fill="#ff8fb1" />
-      <polygon points="256,120 394,352 118,352" fill="url(#pm-glass)" stroke="#fff" strokeOpacity=".85" strokeWidth="9" strokeLinejoin="round" />
+      <rect width="512" height="512" rx="112" fill="#0B1F4B" />
+      <path d="M256 82L88 400L256 400Z" fill="#8FB4FF" />
+      <path d="M256 82L424 400L256 400Z" fill="#FFFFFF" />
+      <g fill="none" strokeLinecap="round">
+        <path d="M70 262L163 262" stroke="#FFFFFF" strokeWidth="15.6" />
+        <path d="M343 238L442 148" stroke="#FF6B6B" strokeWidth="14.4" />
+        <path d="M343 250L442 205" stroke="#FFB547" strokeWidth="14.4" />
+        <path d="M343 262L442 262" stroke="#4ADE9A" strokeWidth="14.4" />
+        <path d="M343 274L442 319" stroke="#8FB4FF" strokeWidth="14.4" />
+        <path d="M343 286L442 376" stroke="#A78BFA" strokeWidth="14.4" />
+      </g>
+      <g fill="#0B1F4B">
+        <rect x="175" y="268" width="75" height="25.2" />
+        <rect x="200.2" y="293.2" width="25.2" height="76.8" />
+        <rect x="268" y="268" width="25.2" height="102" />
+        <path d="M293.2 268H302.2A25.5 25.5 0 0 1 302.2 319H293.2Z" />
+        <path d="M293.2 319H302.2A25.5 25.5 0 0 1 302.2 370H293.2Z" />
+      </g>
     </svg>
   )
 }

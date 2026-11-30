@@ -1,3 +1,5 @@
+<p align="center"><img src="logo/logo.svg" alt="PrismTB logo" width="96" height="96"></p>
+
 # PrismTB
 
 A custom taskbar for Windows 10 and 11, with three floating glass islands instead of one flat bar.

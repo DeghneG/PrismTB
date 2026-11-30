@@ -45,7 +45,7 @@ Constraints and honest limits:
 
 - Name: PrismTB.
 - The app's own look is the established visual identity: floating glass islands, gradient app tiles, accent colours #7cc4ff / #ff8fb1 / #9be564 / #ffb454. Source: `design/DESIGN-SPEC.md` and the shipped CSS in `src/index.css`.
-- App icon: a glass prism splitting a white beam into the four accent colours (`build/icon.svg`, `build/icon.png`).
+- Logo: a prism with a split six-colour beam and the letters TB cut into the glass, on a navy rounded square. The source file is `logo/logo.svg`; `build/icon.svg`, `build/icon.png` and the website favicon are generated from it..
 - Author: DeghneG.
 
 ## Evidence on Hand

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect id="bg" width="512" height="512" rx="112" fill="#0B1F4B"/>
+  <g id="icon">
+    <g id="prism"><path d="M256 82L88 400L256 400Z" fill="#8FB4FF"/><path d="M256 82L424 400L256 400Z" fill="#FFFFFF"/></g>
+    <g id="beam"><path d="M70 262L163 262" stroke="#FFFFFF" stroke-width="15.6" stroke-linecap="round" fill="none"/><path d="M343 238L442 148" stroke="#FF6B6B" stroke-width="14.4" stroke-linecap="round" fill="none"/><path d="M343 250L442 205" stroke="#FFB547" stroke-width="14.4" stroke-linecap="round" fill="none"/><path d="M343 262L442 262" stroke="#4ADE9A" stroke-width="14.4" stroke-linecap="round" fill="none"/><path d="M343 274L442 319" stroke="#8FB4FF" stroke-width="14.4" stroke-linecap="round" fill="none"/><path d="M343 286L442 376" stroke="#A78BFA" stroke-width="14.4" stroke-linecap="round" fill="none"/></g>
+    <g id="tb"><rect x="175" y="268" width="75" height="25.2" fill="#0B1F4B"/><rect x="200.2" y="293.2" width="25.2" height="76.8" fill="#0B1F4B"/><rect x="268" y="268" width="25.2" height="102" fill="#0B1F4B"/><path d="M293.2 268H302.2A25.5 25.5 0 0 1 302.2 319H293.2Z" fill="#0B1F4B"/><path d="M293.2 319H302.2A25.5 25.5 0 0 1 302.2 370H293.2Z" fill="#0B1F4B"/></g>
+  </g>
+</svg>
