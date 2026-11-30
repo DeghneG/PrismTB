@@ -3,6 +3,10 @@
 A custom Windows 11-style taskbar. Floating glass "islands" instead of one flat bar.
 Planned stack: Electron + React + Vite + Tailwind (GSAP optional for extra animation).
 
+## Compact sizing (current build)
+
+The build is deliberately smaller than the reference below so it matches the stock Windows taskbar (40-48px): dock 44px tall (bottom 4px), side islands 40px (bottom 6px), slot 34px, tile 30px / radius 9px, glyph 16px, divider 22px tall. The reserved screen strip is 52px.
+
 ## Layout (1440 x 810 reference screen)
 
 Three floating islands, all anchored to the bottom of the screen:

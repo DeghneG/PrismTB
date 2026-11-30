@@ -9,7 +9,8 @@
     "dev:web": "vite",
     "build": "vite build",
     "start": "vite build && electron .",
-    "qa": "vite build && electron scripts/qa.cjs qa-out"
+    "qa": "vite build && electron scripts/qa.cjs qa-out",
+    "qa:buttons": "vite build && electron scripts/qa-buttons.cjs"
   },
   "dependencies": {
     "get-windows": "^10.0.0",

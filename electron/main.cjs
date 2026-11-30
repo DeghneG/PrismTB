@@ -1,6 +1,10 @@
 const { app, BrowserWindow, screen, ipcMain, shell, desktopCapturer } = require('electron')
 const appbar = require('./appbar.cjs')
 const taskbar = require('./taskbar.cjs')
+
+// Memory: run the GPU in the main process (one fewer process) and make V8 favor small heaps.
+app.commandLine.appendSwitch('in-process-gpu')
+app.commandLine.appendSwitch('js-flags', '--lite-mode --max-old-space-size=48')
 const path = require('path')
 const fs = require('fs')
 const os = require('os')
@@ -8,7 +12,7 @@ const { execFile, spawn } = require('child_process')
 
 // One full-width transparent window along the bottom; empty areas are click-through.
 // Tall enough to host popups (settings, start menu, previews) above the dock.
-const BAR_HEIGHT = 460
+const BAR_HEIGHT = 420
 
 let win
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json')
@@ -102,6 +106,21 @@ async function sampleWeather(city) {
   } catch { return { error: 'Offline' } }
 }
 
+// Windows may clamp the window into the reduced work area after we reserve space; pin it to the true screen bottom.
+function barBounds() {
+  const { bounds } = screen.getPrimaryDisplay()
+  return { x: bounds.x, y: bounds.y + bounds.height - BAR_HEIGHT, width: bounds.width, height: BAR_HEIGHT }
+}
+let pinning = false
+function pinWindow() {
+  if (!win || win.isDestroyed() || pinning) return
+  const want = barBounds(), got = win.getBounds()
+  if (got.x === want.x && got.y === want.y && got.width === want.width && got.height === want.height) return
+  pinning = true
+  win.setBounds(want)
+  setTimeout(() => { pinning = false }, 50)
+}
+
 function createWindow() {
   const { bounds } = screen.getPrimaryDisplay()
   win = new BrowserWindow({
@@ -180,7 +199,7 @@ function applyTaskbar() {
 
 function applyReserve() {
   try {
-    if (settings.reserveSpace) appbar.reserve(win, screen.getPrimaryDisplay(), 80)
+    if (settings.reserveSpace) appbar.reserve(win, screen.getPrimaryDisplay(), 52)
     else appbar.release()
   } catch (e) { console.error('appbar failed', e.message) }
 }
@@ -190,12 +209,19 @@ app.whenReady().then(() => {
   ipcMain.on('set-ignore-mouse', (_e, ignore) => win?.setIgnoreMouseEvents(ignore, { forward: true }))
   ipcMain.handle('settings:get', () => settings)
   ipcMain.handle('settings:set', (_e, patch) => { settings = { ...settings, ...patch }; saveSettings(settings); if ('reserveSpace' in patch) applyReserve(); if ('hideTaskbar' in patch) applyTaskbar(); return settings })
+  let thumbCache = { at: 0, map: {} }
   ipcMain.handle('thumbs', async (_e, ids) => {
+    // Capturing every window is costly: reuse a recent capture when it already covers the request.
+    const wantIds = (Array.isArray(ids) ? ids : []).map(Number)
+    if (Date.now() - thumbCache.at < 4000 && wantIds.every((i) => i in thumbCache.map)) {
+      return Object.fromEntries(wantIds.map((i) => [i, thumbCache.map[i]]))
+    }
     try {
       const want = new Set((Array.isArray(ids) ? ids : []).map((i) => 'window:' + Number(i) + ':0'))
       const srcs = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 352, height: 212 }, fetchWindowIcons: false })
       const out = {}
-      for (const sr of srcs) if (want.has(sr.id) && !sr.thumbnail.isEmpty()) out[Number(sr.id.split(':')[1])] = sr.thumbnail.toDataURL()
+      for (const sr of srcs) if (want.has(sr.id) && !sr.thumbnail.isEmpty()) out[Number(sr.id.split(':')[1])] = 'data:image/jpeg;base64,' + sr.thumbnail.toJPEG(70).toString('base64')
+      thumbCache = { at: Date.now(), map: out }
       return out
     } catch { return {} }
   })
@@ -265,6 +291,10 @@ app.whenReady().then(() => {
   createWindow()
   applyReserve()
   applyTaskbar()
+  pinWindow()
+  win.on('move', pinWindow)
+  win.on('resize', pinWindow)
+  screen.on('display-metrics-changed', () => { applyReserve(); pinWindow() })
   app.on('before-quit', () => { appbar.release(); restoreTaskbar() })
   app.on('will-quit', () => { appbar.release(); restoreTaskbar() })
   process.on('exit', () => { appbar.release(); restoreTaskbar() })
@@ -273,10 +303,10 @@ app.whenReady().then(() => {
 
   const push = (ch, v) => win && !win.isDestroyed() && win.webContents.send(ch, v)
   setInterval(() => push('stats', sampleStats()), 2000)
-  const pollWin = async () => push('windows', await sampleWindows())
-  setInterval(pollWin, 1500)
-  const pollNp = async () => push('nowplaying', await sampleNowPlaying())
-  setInterval(pollNp, 4000)
+  // Each poll spawns a helper process, so skip a tick if the last one is still running.
+  const every = (ms, fn) => { let busy = false; setInterval(async () => { if (busy) return; busy = true; try { await fn() } finally { busy = false } }, ms) }
+  every(2000, async () => push('windows', await sampleWindows()))
+  every(8000, async () => push('nowplaying', await sampleNowPlaying()))
 })
 
 // Whitelisted launch commands, keyed by pinned app id.

@@ -1,0 +1,142 @@
+// Button QA: clicks every control against a stubbed backend and checks the result.
+// Usage: electron scripts/qa-buttons.cjs
+const { app, BrowserWindow } = require('electron')
+const path = require('path')
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+const results = []
+
+app.disableHardwareAcceleration()
+app.whenReady().then(async () => {
+  const win = new BrowserWindow({
+    width: 1440, height: 810, show: true, x: 0, y: 0,
+    webPreferences: { preload: path.join(__dirname, 'qa-preload.cjs'), contextIsolation: true, backgroundThrottling: false },
+  })
+  const errors = []
+  win.webContents.on('console-message', (e) => { if (e.level === 'error') errors.push(e.message) })
+  win.webContents.on('render-process-gone', () => errors.push('renderer crashed'))
+  await win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'))
+  const js = (c) => win.webContents.executeJavaScript(c).catch((e) => { console.log('JS FAILED:', c.trim().slice(0, 120), '->', e.message); throw e })
+  await wait(2500)
+
+  // helpers evaluated in the page
+  await js(`
+    window.$ = (s) => document.querySelector(s)
+    window.byLabel = (l) => document.querySelector('[aria-label="' + l + '"]')
+    window.click = (el) => { if (!el) throw new Error('missing element'); el.click() }
+    window.setInput = (el, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })) }
+    window.esc = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    window.calls = () => JSON.parse(window.__qa.calls())
+    undefined
+  `)
+  // give the dock real running windows
+  await js(`__qa.emit('windows', { windows: [
+    { id: 11, title: 'Docs', name: 'File Explorer', exe: 'C:\\\\Windows\\\\explorer.exe' },
+    { id: 12, title: 'Tab', name: 'Chrome', exe: 'C:\\\\chrome.exe' },
+    { id: 13, title: 'App.jsx', name: 'Code', exe: 'C:\\\\Code.exe' },
+    { id: 14, title: 'Chat', name: 'Claude', exe: 'C:\\\\claude.exe' } ], activeId: 13 })`)
+  await js(`__qa.emit('nowplaying', { title: 'Song', artist: 'Band', status: 'Playing' })`)
+  await js(`__qa.emit('stats', { cpu: 42, ram: 61 })`)
+  await wait(500)
+
+  const test = async (name, fn) => {
+    try { await js(`__qa.clear()`); const out = await fn(); results.push([name, out === false ? 'FAIL' : 'PASS']) }
+    catch (e) { results.push([name, 'FAIL ' + String(e.message || e).slice(0, 90)]) }
+    await js(`esc()`); await wait(150)
+  }
+  const has = async (...needle) => js(`calls().some(c => ${JSON.stringify(needle)}.every((n, i) => JSON.stringify(c[i]) === JSON.stringify(n)))`)
+  const panelOpen = (sel) => js(`!!$('${sel}')`)
+
+  // ---- live data renders ----
+  await test('left island shows CPU 42% / RAM 61%', async () => js(`document.body.innerText.includes('CPU 42%') && document.body.innerText.includes('RAM 61%')`))
+  await test('now playing shows track', async () => js(`document.body.innerText.includes('Song')`))
+  await test('dock: open pill count = 4 running apps', async () => (await js(`document.querySelectorAll('.slot.open').length`)) === 4)
+  await test('dock: active pill on Code Editor only', async () => (await js(`[...document.querySelectorAll('.slot.active')].length`)) === 1)
+
+  // ---- dock: system buttons ----
+  await test('Start opens Start menu', async () => { await js(`click(byLabel('Start'))`); await wait(500); return panelOpen('.launcher.start') })
+  await test('Start toggles closed on 2nd click', async () => { await js(`click(byLabel('Start'))`); await wait(400); await js(`click(byLabel('Start'))`); await wait(400); return !(await panelOpen('.launcher')) })
+  await test('Search opens Search panel', async () => { await js(`click(byLabel('Search'))`); await wait(500); return panelOpen('.launcher.search') })
+  await test('Task View launches taskview', async () => { await js(`click(byLabel('Task View'))`); return has('launch', 'taskview') })
+  await test('Widgets opens settings panel', async () => { await js(`click(byLabel('Widgets'))`); await wait(500); return panelOpen('.settings') })
+
+  // ---- dock: apps ----
+  await test('running app click focuses window (Explorer)', async () => { await js(`click(byLabel('File Explorer'))`); return has('focus', 11) })
+  await test('running app click focuses window (Browser)', async () => { await js(`click(byLabel('Browser'))`); return has('focus', 12) })
+  await test('not-running app click launches (Terminal)', async () => { await js(`click(byLabel('Terminal'))`); return has('launch', 'terminal') })
+  await test('not-running app click launches (Music)', async () => { await js(`click(byLabel('Music'))`); return has('launch', 'music') })
+  await test('not-running app click launches (Settings)', async () => { await js(`click(byLabel('Settings'))`); return has('launch', 'settings') })
+  await test('unpinned running app (Claude) focuses', async () => { await js(`click(byLabel('Claude'))`); return has('focus', 14) })
+
+  // ---- left island ----
+  await test('weather chip opens settings', async () => { await js(`click(byLabel('Weather'))`); await wait(500); return panelOpen('.settings') })
+
+  // ---- right island ----
+  await test('settings button opens settings', async () => { await js(`click(byLabel('Prism settings'))`); await wait(500); return panelOpen('.settings') })
+  await test('tray opens quick settings', async () => { await js(`click(byLabel('Network, volume and battery'))`); await wait(500); return panelOpen('.quick') })
+  await test('clock opens calendar', async () => { await js(`click(byLabel('Date and time'))`); await wait(500); return panelOpen('.calendar') })
+  await test('bell sends notifications key', async () => { await js(`click(byLabel('Notifications'))`); return has('shellKey', 'notifications') })
+
+  // ---- quick settings ----
+  await test('quick: mute button mutes', async () => { await js(`click(byLabel('Network, volume and battery'))`); await wait(500); await js(`click(byLabel('Mute'))`); return has('setMute', true) })
+  await test('quick: slider sets volume', async () => {
+    await js(`click(byLabel('Network, volume and battery'))`); await wait(500)
+    await js(`(() => { const i = byLabel('Volume'); setInput(i, '73'); i.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })) })()`)
+    await wait(200); return has('setVolume', 73)
+  })
+  await test('quick: "Open Windows quick settings" sends key', async () => { await js(`click(byLabel('Network, volume and battery'))`); await wait(500); await js(`click([...document.querySelectorAll('.quick button')].find(b => b.textContent.includes('quick settings')))`); return has('shellKey', 'quick') })
+  await test('quick: Settings button launches settings', async () => { await js(`click(byLabel('Network, volume and battery'))`); await wait(500); await js(`click([...document.querySelectorAll('.quick button')].find(b => b.textContent.trim() === 'Settings'))`); return has('launch', 'settings') })
+
+  // ---- calendar ----
+  await test('calendar: next/previous month changes label', async () => {
+    await js(`click(byLabel('Date and time'))`); await wait(500)
+    const a = await js(`$('.chead b').textContent`)
+    await js(`click(byLabel('Next month'))`); const b = await js(`$('.chead b').textContent`)
+    await js(`click(byLabel('Previous month'))`); const c = await js(`$('.chead b').textContent`)
+    return a !== b && a === c
+  })
+
+  // ---- settings panel ----
+  const openSettings = async () => { await js(`click(byLabel('Prism settings'))`); await wait(450) }
+  await test('settings: theme light', async () => { await openSettings(); await js(`click([...document.querySelectorAll('.settings .seg button')].find(b => b.textContent === 'light'))`); await wait(150); return (await js(`document.documentElement.dataset.theme`)) === 'light' })
+  await test('settings: theme retro (sets amber accent)', async () => { await openSettings(); await js(`click([...document.querySelectorAll('.settings .seg button')].find(b => b.textContent === 'retro'))`); await wait(150); return (await js(`document.documentElement.dataset.theme`)) === 'retro' && (await js(`getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()`)) === '#ffb454' })
+  await test('settings: theme dark', async () => { await openSettings(); await js(`click([...document.querySelectorAll('.settings .seg button')].find(b => b.textContent === 'dark'))`); await wait(150); return (await js(`document.documentElement.dataset.theme`)) === 'dark' })
+  await test('settings: accent swatch changes --accent', async () => { await openSettings(); await js(`click(byLabel('Accent #ff8fb1'))`); await wait(150); return (await js(`getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()`)) === '#ff8fb1' })
+  await test('settings: reserve space Off saved', async () => { await openSettings(); await js(`click([...document.querySelectorAll('.settings .row')].find(r => r.textContent.includes('Reserve')).querySelectorAll('button')[1])`); return has('setSettings', { reserveSpace: false }) })
+  await test('settings: hide taskbar On saved', async () => { await openSettings(); await js(`click([...document.querySelectorAll('.settings .row')].find(r => r.textContent.includes('Hide Windows')).querySelectorAll('button')[0])`); return has('setSettings', { hideTaskbar: true }) })
+  await test('settings: city Set saves + fetches weather', async () => {
+    await openSettings(); await js(`setInput($('.settings input'), 'Manila')`)
+    await js(`$('.settings form').requestSubmit()`); await wait(500)
+    return (await has('setSettings', { city: 'Manila' })) && (await has('getWeather', 'Manila')) && (await js(`document.body.innerText.includes('28°C')`))
+  })
+  await test('settings: Close button closes panel', async () => { await openSettings(); await js(`click(byLabel('Close'))`); await wait(200); return !(await panelOpen('.settings')) })
+  await test('settings: Quit PrismTB calls quit', async () => { await openSettings(); await js(`click([...document.querySelectorAll('.settings button')].find(b => b.textContent.includes('Quit')))`); return has('quit') })
+
+  // ---- Start menu ----
+  const openStart = async () => { await js(`click(byLabel('Start'))`); await wait(550) }
+  await test('start: lists installed apps', async () => { await openStart(); return (await js(`document.querySelectorAll('.aitem').length`)) === 8 })
+  await test('start: pinned app opens it', async () => { await openStart(); await js(`click($('.pitem'))`); return has('openApp') })
+  await test('start: all-apps item opens it', async () => { await openStart(); await js(`click($('.aitem'))`); return has('openApp') })
+  await test('start: Lock acts immediately', async () => { await openStart(); await js(`click([...document.querySelectorAll('.power button')].find(b => b.textContent === 'lock'))`); return has('power', 'lock') })
+  await test('start: Restart needs 2 clicks', async () => {
+    await openStart(); const b = () => [...document.querySelectorAll('.power button')].find(x => x.textContent.toLowerCase().includes('restart'))
+    await js(`(${b.toString()})().click()`); const early = await has('power', 'restart')
+    await js(`(${b.toString()})().click()`); const late = await has('power', 'restart')
+    return !early && late
+  })
+  await test('start: typing shows results; Enter opens first app', async () => { await openStart(); await js(`setInput($('.launcher input'), 'calc')`); await wait(200); const shown = await js(`$('.results li').textContent.includes('Calculator')`); await js(`$('.launcher input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`); return shown && (await has('openApp', 'C:/fake/Calculator.lnk')) })
+  await test('start: window blur closes panel', async () => { await openStart(); await js(`__qa.emit('blur')`); await wait(250); return !(await panelOpen('.launcher')) })
+
+  // ---- Search ----
+  const openSearch = async () => { await js(`click(byLabel('Search'))`); await wait(550) }
+  await test('search: math result shown', async () => { await openSearch(); await js(`setInput($('.launcher input'), '12*(3+4)')`); await wait(200); return js(`$('.results').textContent.includes('= 84')`) })
+  await test('search: Enter on web result searches the web', async () => { await openSearch(); await js(`setInput($('.launcher input'), 'zzzqq')`); await wait(200); await js(`$('.launcher input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`); return has('webSearch', 'zzzqq') })
+  await test('search: arrow keys move selection', async () => { await openSearch(); await js(`setInput($('.launcher input'), 'c')`); await wait(200); await js(`$('.launcher input').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))`); await wait(100); return (await js(`[...document.querySelectorAll('.results li')].findIndex(l => l.classList.contains('sel'))`)) === 1 })
+  await test('search: clicking an app result opens it', async () => { await openSearch(); await js(`setInput($('.launcher input'), 'notepad')`); await wait(200); await js(`click($('.results li'))`); return has('openApp', 'C:/fake/Notepad.lnk') })
+  await test('Escape closes any panel', async () => { await openSearch(); await js(`esc()`); await wait(200); return !(await panelOpen('.launcher')) })
+
+  const fails = results.filter(([, r]) => r !== 'PASS')
+  console.log('\n' + results.map(([n, r]) => `${r === 'PASS' ? 'PASS' : 'FAIL'}  ${n}${r === 'PASS' ? '' : '  -> ' + r}`).join('\n'))
+  console.log(`\n${results.length - fails.length}/${results.length} passed; console errors: ${errors.length}`)
+  errors.slice(0, 5).forEach((e) => console.log('  console.error:', e.slice(0, 160)))
+  app.exit(fails.length ? 1 : 0)
+})

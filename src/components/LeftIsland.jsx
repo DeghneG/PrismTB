@@ -1,7 +1,7 @@
 function Ring({ value, label }) {
   const r = 11, c = 2 * Math.PI * r
   return (
-    <svg width="30" height="30" viewBox="0 0 30 30" aria-label={`${label} ${value}%`}>
+    <svg width="26" height="26" viewBox="0 0 30 30" aria-label={`${label} ${value}%`}>
       <circle cx="15" cy="15" r={r} fill="none" stroke="var(--hair)" strokeWidth="3" />
       <circle
         cx="15" cy="15" r={r} fill="none" stroke="var(--accent-ink)" strokeWidth="3" strokeLinecap="round"
