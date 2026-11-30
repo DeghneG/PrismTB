@@ -1,4 +1,20 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+
+// App icons are fetched once per exe and cached for the session.
+const exeIcons = new Map()
+function useExeIcon(exe) {
+  const [src, setSrc] = useState(exe ? exeIcons.get(exe) || null : null)
+  useEffect(() => {
+    if (!exe || src || !window.prism?.exeIcon) return
+    let dead = false
+    window.prism.exeIcon(exe).then((u) => {
+      if (u) exeIcons.set(exe, u)
+      if (!dead) setSrc(u)
+    })
+    return () => { dead = true }
+  }, [exe, src])
+  return src
+}
 
 function Preview({ app, thumbs }) {
   return (
@@ -17,6 +33,7 @@ function Preview({ app, thumbs }) {
 }
 
 function Slot({ item, sys, onClick }) {
+  const icon = useExeIcon(item.extra ? item.exe : null)
   const [thumbs, setThumbs] = useState({})
   const loadThumbs = () => {
     if (!window.prism || !item.windows?.length) return
@@ -27,12 +44,14 @@ function Slot({ item, sys, onClick }) {
   return (
     <div className={cls} onMouseEnter={loadThumbs}>
       <button
-        className={'tb-btn' + (sys ? ' sys' : '') + (item.active ? ' active' : '')}
+        className={'tb-btn' + (sys ? ' sys' : '') + (item.extra ? ' extra' : '') + (item.active ? ' active' : '')}
         style={style}
         aria-label={item.label}
         onClick={onClick}
       >
-        {item.letter ? (
+        {item.extra && icon ? (
+          <img className="app-icon" src={icon} alt="" draggable="false" />
+        ) : item.letter ? (
           <span className="letter">{item.letter}</span>
         ) : (
           <svg viewBox="0 0 24 24" className={item.fill ? 'start' : undefined}>

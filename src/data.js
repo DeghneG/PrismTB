@@ -44,7 +44,7 @@ export function buildDock(windows, activeId) {
   const extras = [...byExe.entries()].slice(0, 6).map(([k, ws], i) => {
     const [g1, g2] = EXTRA_GRADIENTS[i % EXTRA_GRADIENTS.length]
     return {
-      id: 'x:' + k, label: ws[0].name || k, g1, g2, letter: (ws[0].name || k)[0].toUpperCase(),
+      id: 'x:' + k, label: ws[0].name || k, g1, g2, letter: (ws[0].name || k)[0].toUpperCase(), exe: ws[0].exe,
       windows: ws, running: true, active: ws.some((w) => w.id === activeId), extra: true,
     }
   })

@@ -220,3 +220,8 @@ input { caret-color: var(--accent); }
 .suggest li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 7px 9px; border-radius: 8px; cursor: pointer; font-size: 13px; }
 .suggest li small { color: var(--dim); font-size: 11px; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .suggest li.sel { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+/* Unpinned running apps: the app's own icon on a neutral glass tile (not a colored letter). */
+.tb-btn.extra { background: rgba(127,127,127,.22); box-shadow: inset 0 0 0 1px var(--hair), 0 4px 10px -5px rgba(0,0,0,.5); }
+.tb-btn.extra::after { background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,0) 60%); }
+.tb-btn.extra.active { box-shadow: inset 0 0 0 1px var(--hair), 0 4px 10px -5px rgba(0,0,0,.5), 0 0 16px -4px var(--accent); }
+.tb-btn .app-icon { position: relative; width: 22px; height: 22px; object-fit: contain; }

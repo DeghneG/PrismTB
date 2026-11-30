@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('prism', {
   launch: (id) => ipcRenderer.send('launch', id),
   quit: () => ipcRenderer.send('quit'),
   listApps: () => ipcRenderer.invoke('apps:list'),
+  exeIcon: (p) => ipcRenderer.invoke('exe:icon', p),
   appIcon: (p) => ipcRenderer.invoke('apps:icon', p),
   openApp: (p) => ipcRenderer.send('apps:open', p),
   webSearch: (q) => ipcRenderer.send('web-search', q),

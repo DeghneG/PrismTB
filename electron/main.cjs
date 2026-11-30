@@ -44,12 +44,14 @@ function sampleStats() {
 }
 
 // ---------- running windows ----------
+const knownExes = new Set() // only exes seen in the live window list may have their icon read
 let getWindows
 async function sampleWindows() {
   try {
     getWindows ??= await import('get-windows')
     const [list, active] = await Promise.all([getWindows.openWindows(), getWindows.activeWindow()])
     const ownPid = process.pid
+    list.forEach((w) => w.owner?.path && knownExes.add(w.owner.path))
     return {
       windows: list
         .filter((w) => w.owner?.path && w.owner.processId !== ownPid)
@@ -271,6 +273,16 @@ app.whenReady().then(() => {
 
   // ----- Start menu / search -----
   ipcMain.handle('apps:list', () => scanApps())
+  const exeIconCache = new Map()
+  ipcMain.handle('exe:icon', async (_e, p) => {
+    if (!knownExes.has(p)) return null
+    if (exeIconCache.has(p)) return exeIconCache.get(p)
+    try {
+      const url = (await app.getFileIcon(p, { size: 'large' })).toDataURL()
+      exeIconCache.set(p, url)
+      return url
+    } catch { return null }
+  })
   ipcMain.handle('apps:icon', async (_e, p) => {
     if (!knownApps.has(p)) return null
     try { return (await app.getFileIcon(p, { size: 'normal' })).toDataURL() } catch { return null }

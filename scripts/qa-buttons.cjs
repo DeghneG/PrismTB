@@ -65,6 +65,7 @@ app.whenReady().then(async () => {
   await test('not-running app click launches (Terminal)', async () => { await js(`click(byLabel('Terminal'))`); return has('launch', 'terminal') })
   await test('not-running app click launches (Music)', async () => { await js(`click(byLabel('Music'))`); return has('launch', 'music') })
   await test('not-running app click launches (Settings)', async () => { await js(`click(byLabel('Settings'))`); return has('launch', 'settings') })
+  await test('unpinned running app shows its real icon, not a letter', async () => { await wait(300); return (await js(`!!document.querySelector('.tb-btn.extra img.app-icon') && !document.querySelector('.tb-btn.extra .letter')`)) })
   await test('unpinned running app (Claude) focuses', async () => { await js(`click(byLabel('Claude'))`); return has('focus', 14) })
 
   // ---- left island ----
