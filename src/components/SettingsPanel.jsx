@@ -142,7 +142,7 @@ export default function SettingsPanel({ settings, update, onClose, onResetDock, 
           <button key={id} type="button" role="radio" aria-checked={(settings.skin || 'none') === id} className={(settings.skin || 'none') === id ? 'on' : ''} onClick={() => update({ skin: id })}>{name}</button>
         ))}
       </div>
-      {settings.skin && settings.skin !== 'none' && <small className="hint-line">A skin sets its own colors and a full-width bar, so Theme, Accent, Style, Opacity and Blur are off until you pick Default.</small>}
+      {settings.skin && settings.skin !== 'none' && <small className="hint-line">A skin sets its own colors, so Theme, Accent, Opacity and Blur are off until you pick Default. Style still works.</small>}
       <Choice
         label="Theme" value={settings.theme}
         options={[['dark', 'Dark'], ['light', 'Light']]}

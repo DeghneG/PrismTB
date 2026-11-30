@@ -21,10 +21,10 @@ export function applyLook(s, opts = {}) {
   // opts.target: scope the look to one element (several bars on one page); default is the whole page
   const root = opts.target || document.documentElement
   root.dataset.theme = themeName
-  // A skin brings its own colours and is always a full-width bar.
+  // A skin brings its own colours; it works with all three styles (Islands, Bar, Clear).
   const skin = SKIN_IDS.includes(s.skin) && s.skin !== 'none' ? s.skin : null
   if (skin) root.dataset.skin = skin; else delete root.dataset.skin
-  root.dataset.style = skin ? 'bar' : s.style || 'islands'
+  root.dataset.style = s.style || 'islands'
   root.dataset.reduceMotion = String(!!s.reduceMotion)
   if (skin) {
     ;['--accent', '--glass', '--blur'].forEach((p) => root.style.removeProperty(p)) // the skin's own CSS supplies them

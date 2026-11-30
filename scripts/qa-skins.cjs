@@ -38,9 +38,16 @@ app.whenReady().then(async () => {
   const shots = []
   for (const id of SKINS) {
     await pickSkin(NAMES[id])
-    await test(`${NAMES[id]}: skin is applied and the bar becomes a full-width strip`, async () => (await root('skin')) === id && (await root('style')) === 'bar' && (await cs('.strip', 'display')) === 'block')
+    await test(`${NAMES[id]}: skin is applied and the chosen style is kept (Islands)`, async () => (await root('skin')) === id && (await root('style')) === 'islands' && (await cs('.strip', 'display')) === 'none')
     await test(`${NAMES[id]}: the skin supplies its own accent (the Accent setting is off)`, async () => (await js(`document.documentElement.style.getPropertyValue('--accent')`)) === '')
-    await test(`${NAMES[id]}: the strip has its own background`, async () => { const bg = await cs('.strip', 'backgroundImage'); const c = await cs('.strip', 'backgroundColor'); return bg !== 'none' || c !== 'rgba(0, 0, 0, 0)' })
+    await test(`${NAMES[id]}: Islands paints each island in the skin`, async () => { const bg = await cs('.dock', 'backgroundImage'); const c = await cs('.dock', 'backgroundColor'); return bg !== 'none' || c !== 'rgba(0, 0, 0, 0)' })
+    const setStyle = async (n) => { await js(`document.querySelector('[aria-label="Prism settings"]').click()`); await wait(350); await js(`[...document.querySelectorAll('.settings .seg button')].find(b => b.textContent === ${JSON.stringify(n)}).click()`); await wait(300); await js(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`); await wait(250) }
+    await setStyle('Bar')
+    await test(`${NAMES[id]}: Bar paints the full-width strip, islands go flat`, async () => { const bg = await cs('.strip', 'backgroundImage'); const c = await cs('.strip', 'backgroundColor'); const dock = await cs('.dock', 'backgroundImage'); return (await cs('.strip', 'display')) === 'block' && (bg !== 'none' || c !== 'rgba(0, 0, 0, 0)') && dock === 'none' })
+    await setStyle('Clear')
+    await test(`${NAMES[id]}: Clear removes every background but keeps the skin's tiles`, async () => (await cs('.dock', 'backgroundImage')) === 'none' && (await cs('.strip', 'backgroundImage')) === 'none' && ((await cs('.tb-btn[data-app="explorer"]', 'backgroundImage')) !== 'none' || (await cs('.tb-btn[data-app="explorer"]', 'backgroundColor')) !== 'rgba(0, 0, 0, 0)'))
+    await setStyle('Islands')
+    await test(`${NAMES[id]}: the selected Style button is readable (text differs from its fill)`, async () => { await js(`document.querySelector('[aria-label="Prism settings"]').click()`); await wait(350); const r = await js(`(() => { const b = document.querySelector('.settings .seg button.on'); const s = getComputedStyle(b); return s.color + '|' + s.backgroundColor })()`); await js(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`); await wait(250); const [fg, bg] = r.split('|'); return fg !== bg })
     if (id !== 'retro-8bit') await test(`${NAMES[id]}: app tiles use the skin's tile fill`, async () => { const bg = await cs('.tb-btn[data-app="explorer"]', 'backgroundImage'); return bg.includes('linear-gradient') })
     await test(`${NAMES[id]}: pixel icons stay hidden`, async () => (await cs('.tb-btn[data-app="browser"] svg.px', 'display')) === (id === 'retro-8bit' ? 'block' : 'none'))
     await js(`window.scrollTo(0, 0); undefined`)
