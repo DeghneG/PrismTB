@@ -127,6 +127,40 @@ function CityPicker({ settings, update }) {
   )
 }
 
+// Updates come from GitHub Releases. The Setup build downloads them quietly and installs on restart.
+function UpdateRow() {
+  const [st, setSt] = useState(null)
+  useEffect(() => {
+    const u = window.prism?.update
+    if (!u) return
+    let dead = false
+    u.get().then((v) => { if (!dead) setSt(v) })
+    const off = u.onChange(setSt)
+    return () => { dead = true; off?.() }
+  }, [])
+  if (!st) return null
+  const text = {
+    unsupported: 'Version ' + st.version + '. Updates are for the installed (Setup) version.',
+    idle: 'Version ' + st.version,
+    current: 'Version ' + st.version + '. You are up to date.',
+    checking: 'Checking for updates...',
+    downloading: 'Downloading ' + (st.next || 'update') + ' (' + st.percent + '%)...',
+    ready: (st.next || 'An update') + ' is ready.',
+    error: 'Could not check for updates.' + (st.error ? ' ' + st.error : ''),
+  }[st.status] || 'Version ' + st.version
+  return (
+    <>
+      <div className="row">
+        <span>Updates</span>
+        {st.status === 'ready'
+          ? <button className="seg-btn" onClick={() => window.prism.update.install()}>Restart to update</button>
+          : st.status !== 'unsupported' && <button className="seg-btn" disabled={st.status === 'checking' || st.status === 'downloading'} onClick={() => window.prism.update.check()}>Check now</button>}
+      </div>
+      <small className="hint-line" data-update={st.status}>{text}</small>
+    </>
+  )
+}
+
 export default function SettingsPanel({ settings, update, onClose, onResetDock, pins = [], onPinApp, onUnpin, onMove, embedded = false }) {
   const root = useRef(null)
   usePanelIn(root)
@@ -187,6 +221,9 @@ export default function SettingsPanel({ settings, update, onClose, onResetDock, 
       <div className="group-title">Dock</div>
       <DockEditor pins={pins} onAdd={onPinApp} onRemove={onUnpin} onMove={onMove} onReset={onResetDock} />
       <small className="hint-line">Pick the apps you want here; they show with their real icons. You can also right-click an app on the dock.</small>
+
+      <div className="group-title">Updates</div>
+      <UpdateRow />
 
       <div className="group-title">Discord</div>
       <ShortcutField label="Mute shortcut" value={settings.discordKeys?.mute} onChange={(c) => update({ discordKeys: { ...(settings.discordKeys || {}), mute: c } })} />

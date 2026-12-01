@@ -17,6 +17,12 @@ contextBridge.exposeInMainWorld('prism', {
   closeWindow: (hwnd) => ipcRenderer.send('window:close', hwnd),
   launch: (id) => ipcRenderer.send('launch', id),
   quit: () => ipcRenderer.send('quit'),
+  update: {
+    get: () => ipcRenderer.invoke('update:get'),
+    check: () => ipcRenderer.invoke('update:check'),
+    install: () => ipcRenderer.send('update:install'),
+    onChange: (cb) => { const h = (_e, v) => cb(v); ipcRenderer.on('update', h); return () => ipcRenderer.removeListener('update', h) },
+  },
   listApps: () => ipcRenderer.invoke('apps:list'),
   launchPin: (id) => ipcRenderer.send('pin:launch', id),
   resolveApp: (lnk) => ipcRenderer.invoke('apps:resolve', lnk),

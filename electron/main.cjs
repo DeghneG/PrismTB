@@ -2,6 +2,7 @@ const { app, BrowserWindow, screen, ipcMain, shell, desktopCapturer, nativeImage
 const appbar = require('./appbar.cjs')
 const taskbar = require('./taskbar.cjs')
 const tray = require('./tray.cjs')
+const { initUpdater } = require('./updater.cjs')
 const { extractIcon } = require('./icons.cjs')
 const { fullscreenWindows, HELPER_TITLES } = require('./fullscreen.cjs')
 const { closeWindow, focusWindow, pressWinKey, sendCombo } = require('./winctl.cjs')
@@ -492,6 +493,10 @@ app.whenReady().then(() => {
     if (cmd) spawn('cmd.exe', ['/c', 'start', '', ...cmd], { detached: true, stdio: 'ignore', windowsHide: true }).unref()
   })
   ipcMain.on('quit', () => app.quit())
+  const updater = initUpdater((st) => barWindows.forEach((w) => { if (!w.isDestroyed()) w.webContents.send('update', st) }))
+  ipcMain.handle('update:get', () => updater.get())
+  ipcMain.handle('update:check', () => updater.check())
+  ipcMain.on('update:install', () => updater.install())
 
   // ----- Start menu / search -----
   ipcMain.handle('apps:list', async () => {
