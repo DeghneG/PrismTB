@@ -23,7 +23,7 @@ app.whenReady().then(async () => {
   await wait(500)
   const test = async (n, fn) => { try { results.push([n, (await fn()) === false ? 'FAIL' : 'PASS']) } catch (e) { results.push([n, 'FAIL ' + String(e.message || e).slice(0, 80)]) } }
   const root = (k) => js(`document.documentElement.dataset.${k} ?? null`)
-  const cs = (sel, prop) => js(`getComputedStyle(document.querySelector(${JSON.stringify(sel)})).${prop}`)
+  const cs = (sel, prop, pseudo) => js(`getComputedStyle(document.querySelector(${JSON.stringify(sel)}), ${JSON.stringify(pseudo || null)}).${prop}`)
   const pickSkin = async (name) => {
     await js(`document.querySelector('[aria-label="Prism settings"]').click()`); await wait(400)
     await js(`[...document.querySelectorAll('.skin-grid button')].find(b => b.textContent === ${JSON.stringify(name)}).click()`); await wait(350)
@@ -40,10 +40,10 @@ app.whenReady().then(async () => {
     await pickSkin(NAMES[id])
     await test(`${NAMES[id]}: skin is applied and the chosen style is kept (Islands)`, async () => (await root('skin')) === id && (await root('style')) === 'islands' && (await cs('.strip', 'display')) === 'none')
     await test(`${NAMES[id]}: the skin supplies its own accent (the Accent setting is off)`, async () => (await js(`document.documentElement.style.getPropertyValue('--accent')`)) === '')
-    await test(`${NAMES[id]}: Islands paints each island in the skin`, async () => { const bg = await cs('.dock', 'backgroundImage'); const c = await cs('.dock', 'backgroundColor'); return bg !== 'none' || c !== 'rgba(0, 0, 0, 0)' })
+    await test(`${NAMES[id]}: Islands paints each island in the skin`, async () => { const bg = await cs('.dock', 'backgroundImage', '::before'); const c = await cs('.dock', 'backgroundColor', '::before'); return bg !== 'none' || c !== 'rgba(0, 0, 0, 0)' })
     const setStyle = async (n) => { await js(`document.querySelector('[aria-label="Prism settings"]').click()`); await wait(350); await js(`[...document.querySelectorAll('.settings .seg button')].find(b => b.textContent === ${JSON.stringify(n)}).click()`); await wait(300); await js(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`); await wait(250) }
     await setStyle('Bar')
-    await test(`${NAMES[id]}: Bar paints the full-width strip, islands go flat`, async () => { const bg = await cs('.strip', 'backgroundImage'); const c = await cs('.strip', 'backgroundColor'); const dock = await cs('.dock', 'backgroundImage'); return (await cs('.strip', 'display')) === 'block' && (bg !== 'none' || c !== 'rgba(0, 0, 0, 0)') && dock === 'none' })
+    await test(`${NAMES[id]}: Bar paints the full-width strip, islands go flat`, async () => { const bg = await cs('.strip', 'backgroundImage', '::before'); const c = await cs('.strip', 'backgroundColor', '::before'); const dock = await cs('.dock', 'backgroundImage', '::before'); return (await cs('.strip', 'display')) === 'block' && (bg !== 'none' || c !== 'rgba(0, 0, 0, 0)') && dock === 'none' })
     await setStyle('Clear')
     await test(`${NAMES[id]}: Clear text is light and has a dark halo, so it reads on a dark or a light desktop`, async () => { const col = await cs('.chip b', 'color'); const sh = await cs('.chip b', 'textShadow'); const rgb = col.match(/[0-9]+/g).map(Number); const light = (rgb[0] + rgb[1] + rgb[2]) / 3 > 170; return light && sh !== 'none' && sh.includes('rgba(0, 0, 0') })
     await test(`${NAMES[id]}: Clear system buttons (Search...) are light too, not lost on a dark desktop`, async () => { const rgb = (await cs('.tb-btn[data-app="search"]', 'color')).match(/[0-9]+/g).map(Number); return (rgb[0] + rgb[1] + rgb[2]) / 3 > 170 })
@@ -65,6 +65,13 @@ app.whenReady().then(async () => {
   await test('Retro 8-bit: Start keeps its icon (it has no pixel version)', async () => (await cs('.tb-btn[data-app="start"] svg.line', 'display')) !== 'none')
   await test('Retro 8-bit: the line icon is replaced by the pixel icon', async () => (await cs('.tb-btn[data-app="explorer"] svg.line', 'display')) === 'none')
 
+  // Glass opacity, Glass blur and Size work with a skin
+  await pickSkin('Mono Black')
+  const setRange = async (label, v) => { await js(`document.querySelector('[aria-label="Prism settings"]').click()`); await wait(350); await js(`(() => { const r = [...document.querySelectorAll('.settings .row')].find(x => x.textContent.startsWith(${JSON.stringify(label)})).querySelector('input[type=range]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(r, ${v}); r.dispatchEvent(new Event('input', { bubbles: true })) })()`); await wait(300); await js(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`); await wait(250) }
+  await test('skins: lowering Glass opacity fades the skin paint but not the text on it', async () => { await setRange('Glass opacity', 20); return Number(await cs('.dock', 'opacity', '::before')) < 0.5 && Number(await cs('.chip b', 'opacity')) === 1 && (await cs('.dock', 'backgroundImage')) === 'none' && (await cs('.dock', 'backgroundColor')) === 'rgba(0, 0, 0, 0)' })
+  await test('skins: Glass opacity 100 shows the skin as designed and 60 is in between', async () => { await setRange('Glass opacity', 60); const mid = Number(await cs('.dock', 'opacity', '::before')); await setRange('Glass opacity', 100); return mid > 0.5 && mid < 0.7 && Number(await cs('.dock', 'opacity', '::before')) === 1 })
+  await test('skins: Glass blur reaches the skin (backdrop blur follows the slider)', async () => { await setRange('Glass blur', 12); return (await cs('.dock', 'backdropFilter')).includes('blur(12px)') })
+  await js(`window.prism.setSettings({ opacity: 70, blur: 40 }); undefined`)
   await pickSkin('Mono White')
   await test('Mono White: dark text on a light bar', async () => (await cs('.chip b', 'color')) === 'rgb(17, 17, 17)')
   await pickSkin('Christmas')

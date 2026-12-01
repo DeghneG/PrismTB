@@ -140,10 +140,10 @@ export default function SettingsPanel({ settings, update, onClose, onResetDock, 
       <div className="group-title">Appearance</div>
       <div className="skin-grid" role="radiogroup" aria-label="Skin">
         {SKINS.map(([id, name]) => (
-          <button key={id} type="button" role="radio" aria-checked={(settings.skin || 'none') === id} className={(settings.skin || 'none') === id ? 'on' : ''} onClick={() => update({ skin: id })}>{name}</button>
+          <button key={id} type="button" role="radio" aria-checked={(settings.skin || 'none') === id} className={(settings.skin || 'none') === id ? 'on' : ''} onClick={() => update(id === 'none' ? { skin: id } : { skin: id, opacity: 100 })}>{name}</button>
         ))}
       </div>
-      {settings.skin && settings.skin !== 'none' && <small className="hint-line">A skin sets its own colors, so Theme, Accent, Opacity and Blur are off until you pick Default. Style still works.</small>}
+      {settings.skin && settings.skin !== 'none' && <small className="hint-line">A skin sets its own colors, so Theme and Accent come back with Default. Style, Opacity, Blur and Size all work with skins (a skin starts at 100% opacity).</small>}
       <Choice
         label="Theme" value={settings.theme}
         options={[['dark', 'Dark'], ['light', 'Light']]}

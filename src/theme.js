@@ -27,8 +27,11 @@ export function applyLook(s, opts = {}) {
   root.dataset.style = s.style || 'islands'
   root.dataset.reduceMotion = String(!!s.reduceMotion)
   if (skin) {
-    ;['--accent', '--glass', '--blur'].forEach((p) => root.style.removeProperty(p)) // the skin's own CSS supplies them
+    ;['--accent', '--glass'].forEach((p) => root.style.removeProperty(p)) // the skin's own CSS supplies them
+    root.style.setProperty('--blur', `${Math.max(0, Number(s.blur) || 0)}px`)
+    root.style.setProperty('--skin-op', String(Math.max(0, Math.min(1, (Number(s.opacity) || 0) / 100)).toFixed(3))) // Glass opacity fades the skin's paint: 100 = as designed
   } else {
+    root.style.removeProperty('--skin-op')
     root.style.setProperty('--accent', s.accent)
     root.style.setProperty('--glass', `linear-gradient(180deg, ${rgba(t.top, al[0])}, ${rgba(t.bottom, al[1])})`)
     root.style.setProperty('--blur', `${Math.max(0, Number(s.blur) || 0)}px`)
