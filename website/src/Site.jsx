@@ -8,6 +8,7 @@ import '@app/skins.css'
 import './site.css'
 import { SITE, releaseUrl, latestUrl } from './site.config.js'
 import Stage from './Stage.jsx'
+import Film from './Film.jsx'
 import { Win, CodeBody, BrowserBody, PlayerBody } from './Faux.jsx'
 import { Dash, Down, Github, PrismMark, Windows } from './icons.jsx'
 
@@ -199,6 +200,12 @@ export default function Site() {
             </div>
             <p className="s-phone-note">PrismTB is a Windows desktop app. On a small screen you are seeing a preview of its dock.</p>
           </div>
+        </section>
+
+        {/* ---------- the film ---------- */}
+        <section id="film" className="s-film-sec" aria-label="See PrismTB in action">
+          <div className="s-center"><h2>See it in 30 seconds.</h2></div>
+          <Film look={BASE_LOOK} demo={demo} />
         </section>
 
         {/* ---------- a real taskbar ---------- */}

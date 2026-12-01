@@ -67,7 +67,7 @@ export default function RightIsland({ tray, panel, onPanel, onSettings }) {
         <b>{time}</b><small>{date}</small>
       </button>
       <button className="chip icon bell" aria-label="Notifications" onClick={() => window.prism?.shellKey('notifications')}>
-        <svg viewBox="0 0 24 24" width="18" height="18" {...S}><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7zM10 20a2 2 0 0 0 4 0" /></svg>
+        <svg viewBox="0 0 24 24" width="18" height="18" {...S}><path className="bell-body" d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7z" /><path className="bell-clap" d="M10 20a2 2 0 0 0 4 0" /></svg>
       </button>
     </div>
   )

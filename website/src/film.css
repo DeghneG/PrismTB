@@ -1,0 +1,80 @@
+/* ---------- the film (a 28-second commercial, see Film.jsx) ---------- */
+.s-film-sec { padding-block: clamp(56px, 8vw, 110px); }
+.s-film { width: 100%; max-width: var(--col); margin-inline: auto; padding-inline: var(--pad); }
+.s-film-frame { position: relative; overflow: hidden; border-radius: 22px; container-type: inline-size; background: #000; box-shadow: 0 0 0 1px var(--line), 0 40px 100px -30px rgba(0, 0, 0, .8); }
+
+/* letterbox: real space above and below the picture, so the bar at the bottom of the desktop stays in shot */
+.s-film-box { height: 4.4cqw; min-height: 22px; background: #000; position: relative; display: grid; place-items: center; }
+.s-film-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgba(255, 255, 255, .08); }
+.s-film-bar i { display: block; height: 100%; background: var(--accent, #7cc4ff); transition: width .1s linear; }
+.s-film-sub { margin: 0; padding-inline: 4cqw; font-size: max(11px, 1.35cqw); line-height: 1.25; color: #fff; text-align: center; text-wrap: balance; animation: film-in .3s ease both; }
+
+/* the picture and the camera that moves over it */
+.s-film-view { position: relative; overflow: hidden; }
+.s-film-cam { position: relative; transform-origin: 0 0; }
+.s-film-frame .s-stage { margin: 0; border-radius: 0; box-shadow: none; }
+.s-film-grain {
+  position: absolute; inset: -50%; z-index: 9; pointer-events: none; opacity: .09; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: film-grain .5s steps(4) infinite;
+}
+@keyframes film-grain { 0% { transform: translate(0, 0); } 25% { transform: translate(-5%, 3%); } 50% { transform: translate(4%, -4%); } 75% { transform: translate(-3%, -2%); } 100% { transform: translate(2%, 5%); } }
+
+/* motion graphics: a line from the super to the subject and an outline round it (drawn by GSAP with the dash offset) */
+.s-film-mg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 10; pointer-events: none; overflow: visible; }
+.s-film-mg .mg-line, .s-film-mg .mg-box { fill: none; stroke: var(--accent, #7cc4ff); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .5)); }
+.s-film-mg .mg-dot { fill: var(--accent, #7cc4ff); }
+
+/* cold open: words slammed onto black */
+.s-film-open { position: absolute; inset: 0; z-index: 12; background: #000; display: grid; place-items: center; }
+.s-film-slam { font-size: 10cqw; line-height: 1; font-weight: 800; letter-spacing: -.04em; color: #fff; will-change: transform, filter; }
+.s-film-slam.accent { color: var(--accent, #7cc4ff); }
+
+/* text supers over the picture */
+.s-film-super { position: absolute; left: 4cqw; top: 3.4cqw; z-index: 11; display: grid; justify-items: start; gap: 1cqw; max-width: 70cqw; pointer-events: none; }
+.s-film-super-t { font-size: 6.4cqw; line-height: 1.08; font-weight: 800; letter-spacing: -.04em; color: #fff; text-shadow: 0 .3cqw .6cqw rgba(0, 0, 0, .55), 0 .8cqw 3cqw rgba(0, 0, 0, .5); }
+.s-film-wipe { display: block; width: 9cqw; height: .55cqw; border-radius: 99px; background: var(--accent, #7cc4ff); transform-origin: left; }
+
+/* end card */
+.s-film-card { position: absolute; inset: 0; z-index: 12; display: grid; place-content: center; justify-items: center; gap: 1.3cqw; text-align: center; background: var(--ground, #0b1020); }
+.s-film-mark { display: block; filter: drop-shadow(0 1cqw 2cqw rgba(0, 0, 0, .45)); }
+.s-film-mark svg { width: 8cqw; height: 8cqw; }
+.s-film-card h3 { font-size: 8cqw; line-height: 1; letter-spacing: -.04em; font-weight: 800; }
+.s-film-card h3 em { font-style: normal; color: var(--accent, #7cc4ff); }
+.s-film-card p { font-size: max(13px, 2.2cqw); color: var(--ink-dim); }
+.s-film-cta { margin-top: .6cqw; font-size: max(13px, 1.9cqw); font-weight: 700; padding: max(8px, 1.1cqw) max(16px, 2.6cqw); border-radius: 99px; background: var(--accent, #7cc4ff); color: #0b1020; text-decoration: none; box-shadow: 0 1.2cqw 3cqw -1.2cqw var(--accent, #7cc4ff); position: relative; overflow: hidden; transition: translate .2s, box-shadow .2s; }
+.s-film-cta:hover { translate: 0 -2px; box-shadow: 0 1.6cqw 3.6cqw -1.2cqw var(--accent, #7cc4ff); }
+.s-film-cta i { pointer-events: none; position: absolute; inset: 0; width: 40%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .7), transparent); transform: translateX(-120%); }
+.s-film-points { display: flex; gap: 1.2cqw; flex-wrap: wrap; justify-content: center; margin-top: .4cqw; }
+.s-film-points li { font-size: max(12px, 1.4cqw); padding: .5cqw 1.2cqw; border-radius: 99px; background: rgba(255, 255, 255, .06); box-shadow: 0 0 0 1px var(--line); color: var(--ink-dim); }
+.s-film-card small { font-size: max(11px, 1.2cqw); color: var(--ink-mute); }
+
+/* cursor */
+.s-film-cursor { position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none; opacity: 0; transition: opacity .3s; margin: -3px 0 0 -4px; }
+.s-film-cursor.show { opacity: 1; }
+.s-film-cursor svg { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .5)); }
+.s-film-ripple { position: absolute; left: 1px; top: 2px; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; box-shadow: 0 0 0 2px var(--accent, #7cc4ff); animation: film-ripple .45s .5s ease-out both; opacity: 0; }
+.s-film-ripple.right { box-shadow: 0 0 0 2px #ffb454; }
+
+/* controls */
+.s-film-ctl { position: absolute; right: 2cqw; top: 2cqw; display: flex; gap: .8cqw; z-index: 14; }
+.s-film-ctl button { width: max(34px, 3.6cqw); height: max(34px, 3.6cqw); border-radius: 50%; display: grid; place-items: center; background: rgba(20, 24, 36, .7); color: #fff; box-shadow: 0 0 0 1px rgba(255, 255, 255, .16); backdrop-filter: blur(8px); }
+.s-film-ctl button:hover { background: rgba(60, 66, 84, .9); }
+.s-film-ctl .attn { animation: film-attn 2.2s ease-in-out 3; }
+
+@keyframes film-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes film-ripple { 0% { opacity: .9; transform: scale(.4); } 100% { opacity: 0; transform: scale(3.2); } }
+@keyframes film-attn { 0%, 100% { box-shadow: 0 0 0 1px rgba(255, 255, 255, .16); } 50% { box-shadow: 0 0 0 5px rgba(124, 196, 255, .4); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .s-film-grain { display: none; }
+  .s-film-sub, .s-film-ripple, .s-film-ctl .attn { animation: none; }
+}
+@media (max-width: 700px) {
+  .s-film-frame { border-radius: 14px; }
+  .s-film-super-t { font-size: 8cqw; }
+  .s-film-sub { font-size: 11px; padding-inline: 12px; }
+  .s-film-box { min-height: 30px; }
+  .s-film-ctl button { width: 40px; height: 40px; }
+  .s-film-points, .s-film-card small { display: none; }
+}
