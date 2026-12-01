@@ -3,6 +3,7 @@ import { usePanelIn } from '../motion.js'
 import { Close } from './Icons.jsx'
 import { ACCENTS } from '../data.js'
 import { SKINS } from '../theme.js'
+import DockEditor from './DockEditor.jsx'
 
 function Choice({ label, value, options, onChange }) {
   return (
@@ -126,7 +127,7 @@ function CityPicker({ settings, update }) {
   )
 }
 
-export default function SettingsPanel({ settings, update, onClose, onResetDock, embedded = false }) {
+export default function SettingsPanel({ settings, update, onClose, onResetDock, pins = [], onPinApp, onUnpin, onMove, embedded = false }) {
   const root = useRef(null)
   usePanelIn(root)
   return (
@@ -184,11 +185,8 @@ export default function SettingsPanel({ settings, update, onClose, onResetDock, 
       <CityPicker settings={settings} update={update} />
 
       <div className="group-title">Dock</div>
-      <div className="row">
-        <span>Pinned apps</span>
-        <button className="seg-btn" onClick={onResetDock}>Reset to defaults</button>
-      </div>
-      <small className="hint-line">Right-click an app on the dock to pin, unpin or move it.</small>
+      <DockEditor pins={pins} onAdd={onPinApp} onRemove={onUnpin} onMove={onMove} onReset={onResetDock} />
+      <small className="hint-line">Pick the apps you want here; they show with their real icons. You can also right-click an app on the dock.</small>
 
       <div className="group-title">Discord</div>
       <ShortcutField label="Mute shortcut" value={settings.discordKeys?.mute} onChange={(c) => update({ discordKeys: { ...(settings.discordKeys || {}), mute: c } })} />

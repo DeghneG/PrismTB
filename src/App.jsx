@@ -87,9 +87,12 @@ export default function App({ embedded = false, settings: extSettings, onSetting
 
   const pinEntry = (entry) => {
     if (pins.some((p) => p.id === entry.id)) return say(entry.label + ' is already on the dock')
-    // A built-in tile (Browser, Code...) already covers apps it recognizes, so don't add a duplicate.
+    // A generic built-in tile (Browser, Music...) that covers this app is swapped for the app itself, in the same spot.
     const dup = APPS.find((b) => pins.some((p) => p.builtin && p.id === b.id) && entry.exe && b.match.test(exeName(entry.exe)))
-    if (dup) return say(entry.label + ' is already on the dock as ' + dup.label)
+    if (dup) {
+      update({ pins: pins.map((p) => (p.builtin && p.id === dup.id ? entry : p)) })
+      return say(entry.label + ' replaced ' + dup.label)
+    }
     update({ pins: [...pins, entry] })
     say('Pinned ' + entry.label)
   }
@@ -133,7 +136,7 @@ export default function App({ embedded = false, settings: extSettings, onSetting
       <LeftIsland stats={stats} np={np} weather={weather} hasCity={!!settings.city} onSetup={() => setPanel('settings')} show={settings} />
       <Dock sys={SYS} dock={dock} onApp={onApp} onSys={onSys} onPin={onPin} onUnpin={onUnpin} onMove={onMove} hoverId={forceHover ?? autoHover} menuId={forceMenu ?? null} discord={embedded ? null : { keys: settings.discordKeys, onSetup: () => setPanel('settings') }} />
       <RightIsland tray={tray} panel={panel} onPanel={toggle} onSettings={() => toggle('settings')} />
-      {panel === 'settings' && <SettingsPanel embedded={embedded} settings={settings} update={update} onClose={closePanel} onResetDock={() => { update({ pins: null }); say('Dock reset to defaults') }} />}
+      {panel === 'settings' && <SettingsPanel embedded={embedded} settings={settings} update={update} onClose={closePanel} pins={pins} onPinApp={onPinApp} onUnpin={onUnpin} onMove={onMove} onResetDock={() => { update({ pins: null }); say('Dock reset to defaults') }} />}
       {panel === 'quick' && <QuickPanel tray={tray} setVolume={setVolume} setMute={setMute} />}
       {panel === 'calendar' && <CalendarPanel />}
       {(panel === 'start' || panel === 'search') && <Launcher key={panel} embedded={embedded} mode={panel} onClose={closePanel} onPin={onPinApp} initialQuery={forceQuery || ''} />}
