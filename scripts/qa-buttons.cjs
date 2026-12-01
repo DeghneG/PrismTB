@@ -157,7 +157,7 @@ app.whenReady().then(async () => {
   await test('settings: Show bar on Main only / All monitors saved', async () => { await openSettings(); await js(seg('Show bar on', 'Main only')); const a = await has('setSettings', { bars: 'primary' }); await js(seg('Show bar on', 'All monitors')); return a && (await has('setSettings', { bars: 'all' })) })
   await test('settings: there is no Retro theme any more', async () => { await openSettings(); return !(await js(`[...document.querySelectorAll('.settings .seg button')].some(b => b.textContent.toLowerCase() === 'retro')`)) })
   await test('settings: Close button closes panel', async () => { await openSettings(); await js(`click(byLabel('Close'))`); await wait(200); return !(await panelOpen('.settings')) })
-  await test('settings: Quit PrismTB calls quit', async () => { await openSettings(); await js(`click([...document.querySelectorAll('.settings button')].find(b => b.textContent.includes('Quit')))`); return has('quit') })
+  await test('settings: Turn off PrismTB calls quit', async () => { await openSettings(); await js(`click([...document.querySelectorAll('.settings button')].find(b => b.textContent.includes('Turn off')))`); return has('quit') })
 
   // ---- Start menu ----
   const openStart = async () => { await js(`click(byLabel('Start'))`); await wait(550) }

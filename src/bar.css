@@ -80,6 +80,8 @@
 .letter { position: relative; z-index: 1; font-weight: 700; font-size: 14px; }
 .eq.paused i { animation-play-state: paused; height: 5px; opacity: .6; }
 .chip.np { max-width: 230px; }
+.np-art { width: 24px; height: 24px; flex: none; border-radius: 6px; object-fit: cover; box-shadow: 0 0 0 1px rgba(127,127,127,.35); }
+.np-art.paused { opacity: .55; filter: grayscale(.6); }
 .np-text { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* hover preview card (open apps) */

@@ -90,18 +90,44 @@ Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation\`1' })[0]
 function Await($op, $t) { $m = $asTask.MakeGenericMethod($t); $x = $m.Invoke($null, @($op)); $x.Wait(-1) | Out-Null; $x.Result }
 [void][Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]
+[void][Windows.Storage.Streams.IRandomAccessStreamWithContentType,Windows.Storage.Streams,ContentType=WindowsRuntime]
 $mgr = Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
 $s = $mgr.GetCurrentSession()
 if ($null -eq $s) { '{}'; exit }
 $p = Await ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
 $st = $s.GetPlaybackInfo().PlaybackStatus.ToString()
-@{ title = $p.Title; artist = $p.Artist; status = $st } | ConvertTo-Json -Compress
+$key = "$($p.Title)|$($p.Artist)"
+$art = $null
+# The album cover is only fetched when the track changed (the app passes the last track in NP_LAST).
+if ($p.Thumbnail -and $key -ne $env:NP_LAST) {
+  try {
+    $rs = Await ($p.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
+    $asStream = ([System.IO.WindowsRuntimeStreamExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsStreamForRead' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IInputStream' })[0]
+    $ms = New-Object System.IO.MemoryStream
+    $asStream.Invoke($null, @($rs)).CopyTo($ms)
+    if ($ms.Length -gt 0 -and $ms.Length -lt 4000000) { $art = [Convert]::ToBase64String($ms.ToArray()) }
+  } catch {}
+}
+@{ title = $p.Title; artist = $p.Artist; status = $st; key = $key; art = $art } | ConvertTo-Json -Compress
 `
+let npCover = { key: null, url: null } // the cover is small-ified once per track
 function sampleNowPlaying() {
   return new Promise((resolve) => {
-    execFile('powershell.exe', ['-NoProfile', '-Command', NP_SCRIPT], { windowsHide: true, timeout: 8000 }, (err, out) => {
+    execFile('powershell.exe', ['-NoProfile', '-Command', NP_SCRIPT], { windowsHide: true, timeout: 8000, env: { ...process.env, NP_LAST: npCover.key || '' } }, (err, out) => {
       if (err) return resolve(null)
-      try { resolve(JSON.parse(out.trim() || '{}')) } catch { resolve(null) }
+      try {
+        const r = JSON.parse(out.trim() || '{}')
+        if (r.key) {
+          if (r.key !== npCover.key) {
+            let url = null
+            if (r.art) { try { const img = nativeImage.createFromBuffer(Buffer.from(r.art, 'base64')); if (!img.isEmpty()) url = img.resize({ width: 72, height: 72, quality: 'best' }).toDataURL() } catch { /* no cover */ } }
+            npCover = { key: r.key, url }
+          }
+          r.art = npCover.url
+          delete r.key
+        }
+        resolve(r)
+      } catch { resolve(null) }
     })
   })
 }
@@ -403,6 +429,9 @@ function scanApps() {
 }
 
 if (!app.requestSingleInstanceLock()) app.quit()
+// Opening PrismTB again (Start menu, shortcut) while it runs shows its settings, so the click visibly does something.
+// Wait a moment: the launch itself steals focus, which would close the panel straight away.
+app.on('second-instance', () => setTimeout(() => { const w = [...barWindows.values()].find((b) => !b.isDestroyed()); if (w) { w.webContents.send('open-settings'); w.focus(); w.webContents.focus() } }, 700))
 
 let settings
 // Opt-in: auto-hide the original taskbar. 'taskbarRestoreTo' is a marker saved to disk while we

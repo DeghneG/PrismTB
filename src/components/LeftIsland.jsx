@@ -43,7 +43,9 @@ export default function LeftIsland({ stats, np, weather, hasCity, onSetup, show 
       {(show.showWeather || show.showSystem) && show.showMusic && <span className="sep tight" />}
       {show.showMusic && (
       <button className="chip np" aria-label="Now playing">
-        <span className={'eq' + (playing ? '' : ' paused')}><i /><i /><i /></span>
+        {np?.art
+          ? <img className={'np-art' + (playing ? '' : ' paused')} src={np.art} alt="" draggable="false" />
+          : <span className={'eq' + (playing ? '' : ' paused')}><i /><i /><i /></span>}
         {track && <span className="np-text">{track}</span>}
       </button>
       )}

@@ -25,6 +25,12 @@ app.whenReady().then(async () => {
   await test('ready offers Restart to update, which installs', async () => { await emit({ ...base, status: 'ready', next: '0.2.0', percent: 100 }); if ((await btn()) !== 'Restart to update') return false; await js(`[...document.querySelectorAll('.settings .row button')].find(b => b.textContent === 'Restart to update').click()`); await wait(200); return (await js(`JSON.parse(window.__qa.calls()).some(c => c[0] === 'updateInstall')`)) })
   await test('an error is shown plainly and can be retried', async () => { await emit({ ...base, status: 'error', error: 'offline' }); return (await line()).includes('Could not check') && (await btn()) === 'Check now' })
   await test('the portable/dev build says updates are for the installed version and has no button', async () => { await emit({ ...base, status: 'unsupported' }); return (await line()).includes('installed') && (await btn()) === '' })
+  await test('opening PrismTB a second time opens Settings', async () => { await js(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); undefined`); await wait(300); await js(`__qa.emit('open-settings'); undefined`); await wait(500); return (await js(`!!document.querySelector('.settings')`)) })
+  const px = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+  await js(`document.querySelector('.settings .close, [aria-label="Close"]')?.click(); undefined`)
+  await wait(300)
+  await test('now playing shows the album cover instead of the equalizer bars', async () => { await js(`__qa.emit('nowplaying', { title: 'Song', artist: 'Band', status: 'Playing', art: '${px}' }); undefined`); await wait(300); return (await js(`!!document.querySelector('.chip.np img.np-art')`)) && !(await js(`!!document.querySelector('.chip.np .eq')`)) })
+  await test('without a cover the equalizer bars stay', async () => { await js(`__qa.emit('nowplaying', { title: 'Song', artist: 'Band', status: 'Playing', art: null }); undefined`); await wait(300); return (await js(`!!document.querySelector('.chip.np .eq')`)) && !(await js(`!!document.querySelector('.chip.np img.np-art')`)) })
   let fail = 0
   for (const [n, r] of results) { if (r !== 'PASS') fail++; console.log(r.padEnd(5), n) }
   console.log(`\n${results.length - fail}/${results.length} passed; console errors: ${errors.length}`)

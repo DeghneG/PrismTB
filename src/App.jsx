@@ -37,6 +37,7 @@ export default function App({ embedded = false, settings: extSettings, onSetting
 
   // Click outside (window loses focus) closes any open panel.
   useEffect(() => (panel ? window.prism?.onBlur(closePanel) : undefined), [panel, closePanel])
+  useEffect(() => (embedded ? undefined : window.prism?.onOpenSettings(() => setPanel('settings'))), [embedded])
 
   useLayoutEffect(() => {
     applyLook(settings, { zoom: !embedded, target: scoped ? rootRef.current : undefined })

@@ -42,6 +42,7 @@ contextBridge.exposeInMainWorld('prism', {
   getNet: () => ipcRenderer.invoke('net:get'),
   shellKey: (w) => ipcRenderer.send('shell-key', w),
   onBlur: sub('blur'),
+  onOpenSettings: sub('open-settings'),
   onStats: sub('stats'),
   onWindows: sub('windows'),
   onNowPlaying: sub('nowplaying'),

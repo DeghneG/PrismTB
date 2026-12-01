@@ -171,6 +171,14 @@ export default function SettingsPanel({ settings, update, onClose, onResetDock, 
         <button className="chip close" aria-label="Close" onClick={onClose}><Close /></button>
       </div>
 
+      {!embedded && window.prism && (
+        <div className="row off-row">
+          <span>Not using it right now?</span>
+          <button className="seg-btn danger" onClick={() => window.prism.quit()}>Turn off PrismTB</button>
+        </div>
+      )}
+      {!embedded && window.prism && <small className="hint-line">Closes the bar and brings back the Windows taskbar. Open PrismTB again from the Start menu any time.</small>}
+
       <div className="group-title">Appearance</div>
       <div className="skin-grid" role="radiogroup" aria-label="Skin">
         {SKINS.map(([id, name]) => (
@@ -239,7 +247,6 @@ export default function SettingsPanel({ settings, update, onClose, onResetDock, 
       <div className="row foot">
         <small>Hiding turns on Windows' own taskbar auto-hide and is undone when PrismTB quits.</small>
         <small>City suggestions and weather use Open-Meteo; only the text you type is sent.</small>
-        {window.prism && <button className="seg-btn danger" onClick={() => window.prism.quit()}>Quit PrismTB</button>}
       </div>
         </>
       )}
