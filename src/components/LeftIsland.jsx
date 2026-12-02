@@ -1,3 +1,50 @@
+import { useEffect, useRef, useState } from 'react'
+
+const mmss = (n) => Math.floor(n / 60) + ':' + String(Math.floor(n % 60)).padStart(2, '0')
+const Glyph = ({ d, plain }) => <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" stroke={plain ? 'none' : 'currentColor'} strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
+
+// The window that opens above the Now playing chip: cover, title, artist, progress and the media buttons.
+function NowPlayingCard({ np, playing: reported }) {
+  const [flip, setFlip] = useState(null) // a click shows its result at once; the next real reading replaces it
+  const playing = flip ?? reported
+  // The time shown: where the track was (base.pos) plus the seconds that played since (base.at).
+  const base = useRef({ pos: np?.pos || 0, at: Date.now() })
+  const [now, setNow] = useState(Date.now())
+  const nowPos = () => { const d = np?.dur || 0; const p = base.current.pos + (playing ? (Date.now() - base.current.at) / 1000 : 0); return d ? Math.min(d, p) : p }
+  useEffect(() => { base.current = { pos: np?.pos || 0, at: Date.now() }; setFlip(null); setNow(Date.now()) }, [np])
+  useEffect(() => {
+    if (!playing || !np?.dur) return
+    const id = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [playing, np?.dur])
+  const dur = np?.dur || 0
+  const pos = dur ? nowPos() : 0
+  const key = (k) => { if (k === 'playpause') { base.current = { pos: nowPos(), at: Date.now() }; setFlip(!playing) } window.prism?.mediaKey?.(k) }
+  return (
+    <div className="np-card panel" role="group" aria-label="Now playing">
+      {np.art ? <img className="np-card-art" src={np.art} alt="" draggable="false" /> : <span className="np-card-art blank" aria-hidden="true" />}
+      <div className="np-card-meta">
+        <b title={np.title}>{np.title}</b>
+        {np.artist && <span title={np.artist}>{np.artist}</span>}
+      </div>
+      {dur > 0 && (
+        <div className="np-card-time">
+          <span>{mmss(pos)}</span>
+          <i><u style={{ width: (pos / dur) * 100 + '%' }} /></i>
+          <span>{mmss(dur)}</span>
+        </div>
+      )}
+      <div className="np-card-ctl">
+        <button type="button" aria-label="Previous track" title="Previous" onClick={() => key('prev')}><Glyph d="M7 6v12M18 6l-8 6 8 6z" /></button>
+        <button type="button" className="play" aria-label={playing ? 'Pause' : 'Play'} title={playing ? 'Pause' : 'Play'} onClick={() => key('playpause')}>
+          {playing ? <Glyph plain d="M7.5 5h3.5v14H7.5zM13 5h3.5v14H13z" /> : <Glyph plain d="M8 5v14l11-7z" />}
+        </button>
+        <button type="button" aria-label="Next track" title="Next" onClick={() => key('next')}><Glyph d="M17 6v12M6 6l8 6-8 6z" /></button>
+      </div>
+    </div>
+  )
+}
+
 function Ring({ value, label }) {
   const r = 11, c = 2 * Math.PI * r
   return (
@@ -42,12 +89,15 @@ export default function LeftIsland({ stats, np, weather, hasCity, onSetup, show 
       )}
       {(show.showWeather || show.showSystem) && show.showMusic && <span className="sep tight" />}
       {show.showMusic && (
-      <button className="chip np" aria-label="Now playing">
-        {np?.art
-          ? <img className={'np-art' + (playing ? '' : ' paused')} src={np.art} alt="" draggable="false" />
-          : <span className={'eq' + (playing ? '' : ' paused')}><i /><i /><i /></span>}
-        {track && <span className="np-text">{track}</span>}
-      </button>
+      <div className="np-wrap" onPointerEnter={() => window.prism?.mediaKey?.('warm')}>
+        <button className="chip np" aria-label="Now playing">
+          {np?.art
+            ? <img className={'np-art' + (playing ? '' : ' paused')} src={np.art} alt="" draggable="false" />
+            : <span className={'eq' + (playing ? '' : ' paused')}><i /><i /><i /></span>}
+          {track && <span className="np-text">{track}</span>}
+        </button>
+        {np?.title && <NowPlayingCard np={np} playing={playing} />}
+      </div>
       )}
     </div>
   )

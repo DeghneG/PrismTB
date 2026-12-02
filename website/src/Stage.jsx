@@ -9,6 +9,8 @@ const DESIGN_H = 680
 // 1280 x 680 and scaled to fit, so the bar is always seen in the same proportions as on a real screen.
 //   look / onLook: the bar's look (settings) and how it changes.  panel / hover / menu: hold a Start menu, a hover
 //   preview or a right-click menu open.  reserve: draw the dashed line where maximized windows stop.
+// The app that matches each sample desktop's front window, so the bar lights the right tile (ids from the demo windows in hooks.js).
+const FRONT_APP = { a: 3, b: 2, c: 3 } // a: Code editor, b: browser, c: Code editor
 export default function Stage({ appKey, look, onLook = () => {}, demo, panel, hover, menu, query, desk = 'a', wall = 'a', reserve = false, label, className = '' }) {
   const box = useRef(null)
   const [w, setW] = useState(0)
@@ -34,7 +36,7 @@ export default function Stage({ appKey, look, onLook = () => {}, demo, panel, ho
           {!narrow && <Desk variant={desk} />}
           {narrow && <Desk variant="c" />}
           {reserve && <span className="s-reserve-line" style={{ bottom: 52 }} />}
-          <App key={appKey} embedded scoped intro={false} settings={look} onSettings={onLook} demo={demo} forcePanel={panel} forceHover={hover} forceMenu={menu} forceQuery={query} />
+          <App key={appKey} embedded scoped intro={false} settings={look} onSettings={onLook} demo={{ ...demo, activeId: FRONT_APP[narrow ? 'c' : desk] }} forcePanel={panel} forceHover={hover} forceMenu={menu} forceQuery={query} />
         </div>
       </div>
     </figure>

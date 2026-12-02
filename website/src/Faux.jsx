@@ -28,11 +28,14 @@ export const BrowserBody = () => (
   </div>
 )
 
+// The track the sample bar and the sample player both show.
+export const DEMO_TRACK = { title: 'Glass Hours', artist: 'Sample artist', pos: 74, dur: 192 }
+const mmss = (n) => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0')
 export const PlayerBody = () => (
   <div className="s-player">
     <div className="s-art" />
-    <div className="s-meta"><Line w={70} c="rgba(255,255,255,.5)" h={9} /><Line w={44} /></div>
-    <div className="s-prog"><span /></div>
+    <div className="s-meta"><b>{DEMO_TRACK.title}</b><span>{DEMO_TRACK.artist}</span></div>
+    <div className="s-time"><span>{mmss(DEMO_TRACK.pos)}</span><div className="s-prog"><span style={{ width: (DEMO_TRACK.pos / DEMO_TRACK.dur) * 100 + '%' }} /></div><span>{mmss(DEMO_TRACK.dur)}</span></div>
     <div className="s-ctrl"><i /><i className="play" /><i /></div>
   </div>
 )

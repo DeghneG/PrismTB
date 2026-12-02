@@ -30,6 +30,27 @@ app.whenReady().then(async () => {
   await js(`document.querySelector('.settings .close, [aria-label="Close"]')?.click(); undefined`)
   await wait(300)
   await test('now playing shows the album cover instead of the equalizer bars', async () => { await js(`__qa.emit('nowplaying', { title: 'Song', artist: 'Band', status: 'Playing', art: '${px}' }); undefined`); await wait(300); return (await js(`!!document.querySelector('.chip.np img.np-art')`)) && !(await js(`!!document.querySelector('.chip.np .eq')`)) })
+await test('the Now playing window shows cover, title, artist, time and the media buttons', async () => { await js(`__qa.emit('nowplaying', { title: 'Pwede Ba', artist: 'Soapdish', status: 'Playing', art: '${px}', pos: 61, dur: 200 }); undefined`); await wait(300); return (await js(`(() => { const c = document.querySelector('.np-card'); if (!c) return false; const t = c.textContent; return !!c.querySelector('img.np-card-art') && t.includes('Pwede Ba') && t.includes('Soapdish') && t.includes('1:0') && t.includes('3:20') && c.querySelectorAll('.np-card-ctl button').length === 3 })()`)) })
+  await test('hovering the chip opens the window; the buttons send media keys', async () => {
+    await js(`document.querySelector('.np-wrap').dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); undefined`)
+    const pt = await js(`(() => { const r = document.querySelector('.chip.np').getBoundingClientRect(); return [Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)] })()`)
+    win.webContents.sendInputEvent({ type: 'mouseMove', x: pt[0], y: pt[1] }); await wait(900)
+    const shown = await js(`getComputedStyle(document.querySelector('.np-card')).opacity === '1'`)
+    await js(`document.querySelectorAll('.np-card-ctl button')[1].click(); document.querySelectorAll('.np-card-ctl button')[2].click(); document.querySelectorAll('.np-card-ctl button')[0].click(); undefined`); await wait(200)
+    const keys = await js(`JSON.parse(window.__qa.calls()).filter(c => c[0] === 'mediaKey' && c[1] !== 'warm').map(c => c[1]).join()`)
+    return shown && keys === 'playpause,next,prev'
+  })
+  await test('pausing keeps the time where it was (it does not jump back), and play resumes from there', async () => {
+    await js(`__qa.emit('nowplaying', { title: 'Pwede Ba', artist: 'Soapdish', status: 'Playing', art: null, pos: 100, dur: 200 }); undefined`); await wait(2600)
+    const t = () => js(`(() => { const m = document.querySelector('.np-card-time span').textContent.split(':'); return +m[0] * 60 + +m[1] })()`)
+    const before = await t()
+    await js(`document.querySelectorAll('.np-card-ctl button')[1].click(); undefined`); await wait(150)
+    const paused = await t(); await wait(1500); const still = await t()
+    await js(`document.querySelectorAll('.np-card-ctl button')[1].click(); undefined`); await wait(1600); const resumed = await t()
+    return before >= 101 && paused >= before && paused <= before + 1 && still === paused && resumed > still
+  })
+  await test('opening the chip warms the media helper'.replace('opening', 'hovering'), async () => (await js(`JSON.parse(window.__qa.calls()).some(c => c[0] === 'mediaKey' && c[1] === 'warm')`)))
+  await test('with nothing playing there is no window', async () => { await js(`__qa.emit('nowplaying', {}); undefined`); await wait(300); return !(await js(`!!document.querySelector('.np-card')`)) })
   await test('without a cover the equalizer bars stay', async () => { await js(`__qa.emit('nowplaying', { title: 'Song', artist: 'Band', status: 'Playing', art: null }); undefined`); await wait(300); return (await js(`!!document.querySelector('.chip.np .eq')`)) && !(await js(`!!document.querySelector('.chip.np img.np-art')`)) })
   await test('hovering the bell rings it (the bell and clapper swing)', async () => { const r = await js(`(() => { const b = document.querySelector('.bell').getBoundingClientRect(); return [Math.round(b.x + b.width / 2), Math.round(b.y + b.height / 2)] })()`); win.webContents.sendInputEvent({ type: 'mouseMove', x: r[0] - 4, y: r[1] }); win.webContents.sendInputEvent({ type: 'mouseMove', x: r[0], y: r[1] }); await wait(300); const n = await js(`getComputedStyle(document.querySelector('.bell-body')).animationName + '|' + getComputedStyle(document.querySelector('.bell-clap')).animationName`); return n === 'bell-ring|bell-clap' })
   await test('the bell is still when the pointer is elsewhere', async () => { win.webContents.sendInputEvent({ type: 'mouseMove', x: 5, y: 5 }); await wait(300); return (await js(`getComputedStyle(document.querySelector('.bell-body')).animationName`)) === 'none' })

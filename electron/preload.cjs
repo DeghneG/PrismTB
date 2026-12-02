@@ -43,6 +43,7 @@ contextBridge.exposeInMainWorld('prism', {
   shellKey: (w) => ipcRenderer.send('shell-key', w),
   onBlur: sub('blur'),
   onOpenSettings: sub('open-settings'),
+  mediaKey: (k) => ipcRenderer.send('media:key', k),
   onStats: sub('stats'),
   onWindows: sub('windows'),
   onNowPlaying: sub('nowplaying'),

@@ -9,7 +9,10 @@ import './site.css'
 import { SITE, releaseUrl, latestUrl } from './site.config.js'
 import Stage from './Stage.jsx'
 import Film from './Film.jsx'
-import { Win, CodeBody, BrowserBody, PlayerBody } from './Faux.jsx'
+import Faq from './Faq.jsx'
+import { setupHeadlineReveals, setupSpectrumBar } from './reveals.js'
+import { PrismInterlude } from './Interludes.jsx'
+import { Win, CodeBody, BrowserBody, PlayerBody, DEMO_TRACK } from './Faux.jsx'
 import { Dash, Down, Github, PrismMark, Windows } from './icons.jsx'
 
 // The look the demo bars start with, and what each part of the page asks the main bar to wear while it is in view.
@@ -36,7 +39,7 @@ function useDemoData() {
   }, [])
   return {
     stats,
-    np: { title: 'Glass Hours', artist: 'Sample artist', status: 'Playing' },
+    np: { ...DEMO_TRACK, status: 'Playing' },
     weather: { temp: 26, text: 'Clear', city: 'Manila' },
   }
 }
@@ -111,6 +114,11 @@ export default function Site() {
   const [hint, setHint] = useState(true)
   const [atTop, setAtTop] = useState(true)
   const demo = useDemoData()
+  useEffect(() => {
+    // headlines rise out of a mask; a spectrum line follows your progress
+    const stops = [setupHeadlineReveals(), setupSpectrumBar()]
+    return () => stops.forEach((stop) => stop && stop())
+  }, [])
   // The bar's self-running hover preview would cover the hero text on narrow screens, so it is for wide ones only.
   const [wide] = useState(() => window.matchMedia('(min-width: 1181px)').matches)
 
@@ -201,6 +209,8 @@ export default function Site() {
             <p className="s-phone-note">PrismTB is a Windows desktop app. On a small screen you are seeing a preview of its dock.</p>
           </div>
         </section>
+
+        <PrismInterlude />
 
         {/* ---------- the film ---------- */}
         <section id="film" className="s-film-sec" aria-label="See PrismTB in action">
@@ -345,14 +355,7 @@ export default function Site() {
         </section>
 
         {/* ---------- faq ---------- */}
-        <section id="faq" className="s-section">
-          <div className="s-center"><h2>Questions.</h2></div>
-          <div className="s-faq">
-            <details><summary>How do I uninstall it?</summary><p>If you used the installer, open Windows Settings, Apps, find PrismTB and choose Uninstall. If you used the portable file, quit PrismTB and delete the file. Your settings stay in a folder called prismtb inside %APPDATA% until you delete that folder yourself.</p></details>
-            <details><summary>Does it use much CPU?</summary><p>In testing it sat near zero when idle. The work it does is small: it checks your open windows and the CPU and RAM numbers every 2 seconds and the playing track every 8.</p></details>
-            <details><summary>Where do I report a bug or ask for something?</summary><p>On GitHub, under Issues. Please say which Windows version you use and how many monitors, because most problems with a taskbar depend on those two things.</p></details>
-          </div>
-        </section>
+        <Faq />
       </main>
 
       <footer className="s-footer">

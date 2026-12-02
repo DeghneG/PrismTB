@@ -108,8 +108,44 @@ if ($p.Thumbnail -and $key -ne $env:NP_LAST) {
     if ($ms.Length -gt 0 -and $ms.Length -lt 4000000) { $art = [Convert]::ToBase64String($ms.ToArray()) }
   } catch {}
 }
-@{ title = $p.Title; artist = $p.Artist; status = $st; key = $key; art = $art } | ConvertTo-Json -Compress
+$pos = 0; $dur = 0
+try { $tl = $s.GetTimelineProperties(); $dur = [int]($tl.EndTime.TotalSeconds - $tl.StartTime.TotalSeconds); $pp = $tl.Position.TotalSeconds; if ($st -eq 'Playing') { $pp += ([DateTimeOffset]::UtcNow - $tl.LastUpdatedTime).TotalSeconds }; if ($pp -lt 0) { $pp = 0 }; if ($dur -gt 0 -and $pp -gt $dur) { $pp = $dur }; $pos = [int]$pp } catch {}
+@{ title = $p.Title; artist = $p.Artist; status = $st; key = $key; art = $art; pos = $pos; dur = $dur } | ConvertTo-Json -Compress
 `
+// Play/pause/next/previous go straight to the same media session the chip shows. A helper PowerShell is kept running
+// while the card is in use (starting one takes about a second), and exits after a minute of no use.
+const NP_HELPER = `
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation\`1' })[0]
+function Await($op, $t) { $m = $asTask.MakeGenericMethod($t); $x = $m.Invoke($null, @($op)); $x.Wait(-1) | Out-Null; $x.Result }
+[void][Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]
+$mgr = Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
+while ($true) {
+  $l = [Console]::In.ReadLine()
+  if ($null -eq $l) { break }
+  try {
+    $s = $mgr.GetCurrentSession()
+    if ($s) {
+      $op = $null
+      if ($l -eq 'playpause') { $op = $s.TryTogglePlayPauseAsync() } elseif ($l -eq 'next') { $op = $s.TrySkipNextAsync() } elseif ($l -eq 'prev') { $op = $s.TrySkipPreviousAsync() }
+      if ($op) { Await $op ([bool]) | Out-Null }
+    }
+  } catch {}
+}
+`
+let npHelper = null, npHelperIdle = null
+function npHelperProc() {
+  if (!npHelper || npHelper.killed || npHelper.exitCode !== null) {
+    const file = path.join(app.getPath('temp'), 'prismtb-media-helper.ps1')
+    fs.writeFileSync(file, NP_HELPER)
+    npHelper = spawn('powershell.exe', ['-NoProfile', '-NoLogo', '-ExecutionPolicy', 'Bypass', '-File', file], { windowsHide: true, stdio: ['pipe', 'ignore', 'ignore'] })
+    npHelper.on('error', () => { npHelper = null })
+    npHelper.stdin.on('error', () => {})
+  }
+  clearTimeout(npHelperIdle)
+  npHelperIdle = setTimeout(() => { try { npHelper && npHelper.stdin.end() } catch { /* already gone */ } npHelper = null }, 60000)
+  return npHelper
+}
 let npCover = { key: null, url: null } // the cover is small-ified once per track
 function sampleNowPlaying() {
   return new Promise((resolve) => {
@@ -120,7 +156,7 @@ function sampleNowPlaying() {
         if (r.key) {
           if (r.key !== npCover.key) {
             let url = null
-            if (r.art) { try { const img = nativeImage.createFromBuffer(Buffer.from(r.art, 'base64')); if (!img.isEmpty()) url = img.resize({ width: 72, height: 72, quality: 'best' }).toDataURL() } catch { /* no cover */ } }
+            if (r.art) { try { const img = nativeImage.createFromBuffer(Buffer.from(r.art, 'base64')); if (!img.isEmpty()) url = 'data:image/jpeg;base64,' + img.resize({ width: 140, height: 140, quality: 'best' }).toJPEG(88).toString('base64') } catch { /* no cover */ } }
             npCover = { key: r.key, url }
           }
           r.art = npCover.url
@@ -522,6 +558,13 @@ app.whenReady().then(() => {
     if (cmd) spawn('cmd.exe', ['/c', 'start', '', ...cmd], { detached: true, stdio: 'ignore', windowsHide: true }).unref()
   })
   ipcMain.on('quit', () => app.quit())
+  ipcMain.on('media:key', async (_e, which) => {
+    if (which === 'warm') { try { npHelperProc() } catch { /* no helper */ } return }
+    if (!['playpause', 'next', 'prev'].includes(which)) return
+    try { npHelperProc().stdin.write(which + '\n') } catch { try { require('./media.cjs').mediaKey(which) } catch { /* no media keys */ } }
+    // show the new state now instead of at the next 15 s check
+    for (const wait of [350, 1200]) { await new Promise((r) => setTimeout(r, wait)); push('nowplaying', await sampleNowPlaying()) }
+  })
   const updater = initUpdater((st) => barWindows.forEach((w) => { if (!w.isDestroyed()) w.webContents.send('update', st) }))
   ipcMain.handle('update:get', () => updater.get())
   ipcMain.handle('update:check', () => updater.check())

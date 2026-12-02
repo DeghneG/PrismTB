@@ -84,6 +84,27 @@
 .np-art.paused { opacity: .55; filter: grayscale(.6); }
 .np-text { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+/* Now playing window: opens above the chip on hover, like the dock's window previews */
+.np-wrap { position: relative; display: flex; align-items: center; min-width: 0; }
+.np-card { position: absolute; bottom: calc(100% + 40px); left: 0; width: 220px; padding: 14px; border-radius: 16px; display: grid; justify-items: center; gap: 10px; opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity .16s .25s, transform .2s .25s; }
+.np-wrap:hover .np-card, .np-wrap:focus-within .np-card { opacity: 1; transform: none; pointer-events: auto; }
+.np-card::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 46px; }
+.np-card-art { width: 136px; height: 136px; border-radius: 14px; object-fit: cover; box-shadow: 0 12px 28px -10px rgba(0,0,0,.65), 0 0 0 1px rgba(127,127,127,.3); }
+.np-card-art.blank { background: color-mix(in srgb, var(--accent) 45%, #1b1f33); }
+.np-card-meta { width: 100%; display: grid; gap: 2px; text-align: center; }
+.np-card-meta b { font-size: 14px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-card-meta span { font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-card-time { width: 100%; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.np-card-time i { height: 4px; border-radius: 2px; background: var(--hair); overflow: hidden; }
+.np-card-time u { display: block; height: 100%; border-radius: 2px; background: var(--accent-ink); text-decoration: none; transition: width .9s linear; }
+.np-card-ctl { display: flex; align-items: center; gap: 14px; }
+.np-card-ctl button { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--fg); background: transparent; transition: background .15s; }
+.np-card-ctl button:hover { background: var(--hair); }
+.np-card-ctl button:active { transform: scale(.94); }
+.np-card-ctl .play { width: 42px; height: 42px; background: var(--hair); box-shadow: inset 0 0 0 1.5px var(--accent-ink); }
+.np-card-ctl .play:hover { background: color-mix(in srgb, var(--accent-ink) 30%, transparent); }
+[data-reduce-motion="true"] .np-card { transition: none; }
+
 /* hover preview card (open apps) */
 .preview { position: absolute; bottom: calc(100% + 40px); left: 50%; transform: translateX(-50%) translateY(6px); width: 176px; padding: 8px; border-radius: 12px; display: flex; flex-direction: column; gap: 6px; opacity: 0; pointer-events: none; transition: opacity .16s .25s, transform .2s .25s; }
 .slot:hover .preview { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
@@ -143,8 +164,8 @@
 .bell svg path { transform-box: fill-box; }
 .bell .bell-body { transform-origin: 50% 0%; }
 .bell .bell-clap { transform-origin: 50% -250%; }
-.bell:hover .bell-body, .bell:focus-visible .bell-body { animation: bell-ring .8s ease-in-out; }
-.bell:hover .bell-clap, .bell:focus-visible .bell-clap { animation: bell-clap .8s ease-in-out; }
+.bell:hover .bell-body, .bell:focus-visible .bell-body, .bell[data-ring] .bell-body { animation: bell-ring .8s ease-in-out; }
+.bell:hover .bell-clap, .bell:focus-visible .bell-clap, .bell[data-ring] .bell-clap { animation: bell-clap .8s ease-in-out; }
 @keyframes bell-ring { 0% { rotate: 0deg; } 12% { rotate: 17deg; } 28% { rotate: -15deg; } 44% { rotate: 11deg; } 60% { rotate: -8deg; } 76% { rotate: 4deg; } 100% { rotate: 0deg; } }
 @keyframes bell-clap { 0% { rotate: 0deg; } 12% { rotate: -24deg; } 28% { rotate: 22deg; } 44% { rotate: -16deg; } 60% { rotate: 11deg; } 76% { rotate: -5deg; } 100% { rotate: 0deg; } }
 @media (prefers-reduced-motion: reduce) { .bell:hover .bell-body, .bell:hover .bell-clap { animation: none; } }

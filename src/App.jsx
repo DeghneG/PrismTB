@@ -79,7 +79,7 @@ export default function App({ embedded = false, settings: extSettings, onSetting
   }, [])
 
   const pins = useMemo(() => (Array.isArray(settings.pins) ? settings.pins : defaultPins()), [settings.pins])
-  const activeId = embedded && demoActive != null ? demoActive : wins.activeId
+  const activeId = embedded && demoActive != null ? demoActive : (embedded && demo?.activeId != null ? demo.activeId : wins.activeId)
   const dock = useMemo(() => buildDock(wins.windows, activeId, pins), [wins, pins, activeId])
 
   // Short confirmation near the dock ("Pinned Spotify").

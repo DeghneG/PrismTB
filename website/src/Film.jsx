@@ -4,6 +4,7 @@ import { SplitText } from 'gsap/SplitText'
 import Stage from './Stage.jsx'
 import { PrismMark } from './icons.jsx'
 import { SITE } from './site.config.js'
+import Monitor from './Monitor.jsx'
 import './film.css'
 
 gsap.registerPlugin(SplitText)
@@ -230,14 +231,17 @@ export default function Film({ look: baseLook, demo }) {
   const menu = scene.id === 'dock' && lt >= 0.6 ? 'code' : null
 
   // Positions inside the camera layer, whatever the camera is doing at the moment.
+  // On the 3D monitor the whole film is scaled (and very slightly tilted) on screen, so every measurement is divided by
+  // that on-screen scale too: k = how wide the picture shows on screen / how wide it is laid out.
+  const screenK = () => { const v = view.current; return v && v.offsetWidth ? v.getBoundingClientRect().width / v.offsetWidth : 1 }
   const local = (el) => {
     const c = cam.current.getBoundingClientRect(), r = el.getBoundingClientRect()
-    const s = Number(gsap.getProperty(cam.current, 'scaleX')) || 1
+    const s = (Number(gsap.getProperty(cam.current, 'scaleX')) || 1) * screenK()
     return { x: (r.left - c.left + r.width / 2) / s, y: (r.top - c.top + r.height / 2) / s }
   }
   const localBox = (el) => {
     const c = cam.current.getBoundingClientRect(), r = el.getBoundingClientRect()
-    const s = Number(gsap.getProperty(cam.current, 'scaleX')) || 1
+    const s = (Number(gsap.getProperty(cam.current, 'scaleX')) || 1) * screenK()
     return { l: (r.left - c.left) / s, t: (r.top - c.top) / s, w: r.width / s, h: r.height / s }
   }
   const find = (sel, which) => { const els = cam.current.querySelectorAll(sel); return which === 'last' ? els[els.length - 1] : els[0] }
@@ -284,11 +288,11 @@ export default function Film({ look: baseLook, demo }) {
   useLayoutEffect(() => {
     if (!mark || !mgEl.current) return
     const svg = mgEl.current, line = svg.querySelector('.mg-line'), dot = svg.querySelector('.mg-dot')
-    const v = view.current.getBoundingClientRect()
+    const v = view.current.getBoundingClientRect(), k = screenK(), vw = view.current.offsetWidth
     const wipe = superEl.current && superEl.current.querySelector('.s-film-wipe')
     const w = wipe ? wipe.getBoundingClientRect() : null
-    const x1 = w ? w.right - v.left + 8 : v.width * 0.13, y1 = w ? w.top - v.top + w.height / 2 : v.width * 0.12
-    const tx = Math.max(x1 + 24, Math.min(mark.x + mark.w / 2, v.width - 24)), ty = mark.y - 10
+    const x1 = w ? (w.right - v.left) / k + 8 : vw * 0.13, y1 = w ? (w.top - v.top) / k + w.height / k / 2 : vw * 0.12
+    const tx = Math.max(x1 + 24, Math.min(mark.x + mark.w / 2, vw - 24)), ty = mark.y - 10
     line.setAttribute('d', `M${x1} ${y1} H${tx} V${ty}`)
     gsap.set(dot, { attr: { cx: tx, cy: ty } })
   }, [mark && mark.key, mark && Math.round(mark.x), mark && Math.round(mark.y), mark && Math.round(mark.w)])
@@ -375,10 +379,11 @@ export default function Film({ look: baseLook, demo }) {
         .from(name.chars, { yPercent: 110, duration: 0.6, stagger: 0.04 }, 0.25)
         .from(q('p'), { y: 16, opacity: 0, duration: 0.5 }, 0.6)
         .from(q('.s-film-cta'), { scale: 0.5, opacity: 0, duration: 0.7, ease: 'elastic.out(1, 0.55)' }, 0.85)
-        .fromTo(q('.s-film-cta i'), { xPercent: -120 }, { xPercent: 220, duration: 0.9, ease: 'power2.inOut' }, 1.4)
         .from(q('.s-film-points li'), { y: 14, opacity: 0, duration: 0.45, stagger: 0.12 }, 1.3)
         .from(q('small'), { opacity: 0, duration: 0.5 }, 1.8)
       track(tl)
+      // the shine on the button sweeps across, rests a moment, and sweeps again
+      track(gsap.fromTo(q('.s-film-cta i'), { xPercent: -160, skewX: -20 }, { xPercent: 380, skewX: -20, duration: 0.85, ease: 'power2.inOut', delay: 1.5, repeat: -1, repeatDelay: 1.1 }))
     }, cardEl)
     return () => ctx.revert()
   }, [ended])
@@ -386,8 +391,20 @@ export default function Film({ look: baseLook, demo }) {
   const toggle = useCallback(() => setUserPaused((p) => !p), [])
   const progress = (t / TOTAL) * 100
 
+  const [tone, setTone] = useState(() => { try { return localStorage.getItem('prismtb-monitor') === 'white' ? 'white' : 'black' } catch { return 'black' } })
+  const pickTone = (v) => { setTone(v); try { localStorage.setItem('prismtb-monitor', v) } catch { /* not saved */ } }
+
   return (
     <div className="s-film" ref={root} role="region" aria-label="A 28-second commercial for PrismTB">
+      <div className="s-mon-tone" role="radiogroup" aria-label="Monitor colour">
+        <span>See it on your monitor</span>
+        {['black', 'white'].map((v) => (
+          <button key={v} type="button" role="radio" aria-checked={tone === v} className={tone === v ? 'on' : ''} onClick={() => pickTone(v)}>
+            <i className={'sw ' + v} aria-hidden="true" />{v === 'black' ? 'Black' : 'White'}
+          </button>
+        ))}
+      </div>
+      <Monitor tone={tone} active={inView} still={still}>
       <div className="s-film-frame" data-scene={scene.id}>
         <div className="s-film-box s-film-box-top" aria-hidden="true"><div className="s-film-bar"><i style={{ width: progress + '%' }} /></div></div>
 
@@ -447,6 +464,7 @@ export default function Film({ look: baseLook, demo }) {
           {scene.say && <p className="s-film-sub" key={scene.id}>{scene.say}</p>}
         </div>
       </div>
+      </Monitor>
     </div>
   )
 }

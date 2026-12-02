@@ -21,7 +21,8 @@
   "dependencies": {
     "electron-updater": "^6.8.11",
     "get-windows": "^10.0.0",
-    "koffi": "^3.3.8"
+    "koffi": "^3.3.8",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@fontsource/press-start-2p": "^5.3.0",
@@ -52,7 +53,11 @@
       "buildResources": "build"
     },
     "publish": [
-      { "provider": "github", "owner": "DeghneG", "repo": "PrismTB" }
+      {
+        "provider": "github",
+        "owner": "DeghneG",
+        "repo": "PrismTB"
+      }
     ],
     "files": [
       "dist/**",
