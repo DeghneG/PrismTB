@@ -61,14 +61,22 @@ const validCombo = (c) => !!c && typeof c === 'object' && codeToVk(c.code) !== n
   [c.ctrl, c.shift, c.alt].every((v) => typeof v === 'boolean')
 
 // Presses a saved combo: modifiers down, key down and up, modifiers up. Returns false if the combo is not valid.
-function sendCombo(c) {
+// Discord (and games) read keys by scan code and need to see the key held for a moment, so each press carries the
+// key's scan code and is held about 70 ms, with the modifiers pressed just before and released just after.
+const MapVirtualKeyW = user32.func('uint32 __stdcall MapVirtualKeyW(uint32 code, uint32 type)')
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const press = (vk, up) => keybd_event(vk, MapVirtualKeyW(vk, 0) & 0xff, up ? KEYUP : 0, 0)
+async function sendCombo(c) {
   if (!validCombo(c)) return false
   const vk = codeToVk(c.code)
   const mods = [c.ctrl && VK_CONTROL, c.shift && VK_SHIFT, c.alt && VK_MENU].filter(Boolean)
-  mods.forEach((k) => keybd_event(k, 0, 0, 0))
-  keybd_event(vk, 0, 0, 0)
-  keybd_event(vk, 0, KEYUP, 0)
-  mods.reverse().forEach((k) => keybd_event(k, 0, KEYUP, 0))
+  mods.forEach((k) => press(k, false))
+  if (mods.length) await sleep(20)
+  press(vk, false)
+  await sleep(70)
+  press(vk, true)
+  if (mods.length) await sleep(20)
+  mods.reverse().forEach((k) => press(k, true))
   return true
 }
 

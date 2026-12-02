@@ -16,7 +16,7 @@ app.whenReady().then(async () => {
     ['ControlLeft', 'ShiftLeft', 'MetaLeft', 'Escape', 'Enter', '', null, 5, 'KeyMM', 'F25'].every((c) => codeToVk(c) === null))
   await test('keys: only well-formed combos are valid', async () =>
     validCombo({ ctrl: true, shift: true, alt: false, code: 'KeyM' }) && !validCombo({ ctrl: 1, shift: true, alt: false, code: 'KeyM' }) && !validCombo({ ctrl: true, shift: true, alt: false, code: 'Escape' }) && !validCombo(null) && !validCombo('Ctrl+M'))
-  await test('keys: an invalid combo presses nothing and reports false', async () => sendCombo({ ctrl: true, shift: false, alt: false, code: 'Escape' }) === false && sendCombo(undefined) === false)
+  await test('keys: an invalid combo presses nothing and reports false', async () => (await sendCombo({ ctrl: true, shift: false, alt: false, code: 'Escape' })) === false && (await sendCombo(undefined)) === false)
 
   // ---- UI ----
   const win = new BrowserWindow({ width: 1440, height: 900, show: true, x: 0, y: 0, webPreferences: { preload: path.join(__dirname, 'qa-preload.cjs'), contextIsolation: true, backgroundThrottling: false, partition: 'qd-' + Date.now() } })

@@ -1,4 +1,6 @@
 import { gsap } from 'gsap'
+import Lenis from 'lenis'
+import 'lenis/dist/lenis.css'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { SplitText } from 'gsap/SplitText'
 
@@ -33,4 +35,20 @@ export function setupSpectrumBar() {
   const st = ScrollTrigger.create({ start: 0, end: 'max', onUpdate: (self) => { bar.style.clipPath = `inset(0 ${(100 - self.progress * 100).toFixed(2)}% 0 0)`; bar.style.opacity = self.progress > 0.002 ? '1' : '0' } })
   bar.style.clipPath = 'inset(0 100% 0 0)'
   return () => { st.kill(); bar.remove() }
+}
+
+// Smooth scrolling (Lenis), wired into GSAP so the pinned scenes and the scroll-driven prism follow the same smoothed scroll.
+// Skipped for visitors who asked for reduced motion. Panels with their own scrolling (the settings and Start menus in the
+// sample desktops) keep their native wheel behaviour.
+export function setupSmoothScroll() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const lenis = new Lenis({
+    lerp: 0.09, smoothWheel: true, anchors: true,
+    prevent: (node) => !!(node.closest && node.closest('.panel, [data-lenis-prevent]')),
+  })
+  lenis.on('scroll', ScrollTrigger.update)
+  const tick = (t) => lenis.raf(t * 1000)
+  gsap.ticker.add(tick)
+  gsap.ticker.lagSmoothing(0)
+  return () => { gsap.ticker.remove(tick); lenis.destroy() }
 }

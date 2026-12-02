@@ -10,7 +10,7 @@ import { SITE, releaseUrl, latestUrl } from './site.config.js'
 import Stage from './Stage.jsx'
 import Film from './Film.jsx'
 import Faq from './Faq.jsx'
-import { setupHeadlineReveals, setupSpectrumBar } from './reveals.js'
+import { setupHeadlineReveals, setupSpectrumBar, setupSmoothScroll } from './reveals.js'
 import { PrismInterlude } from './Interludes.jsx'
 import { Win, CodeBody, BrowserBody, PlayerBody, DEMO_TRACK } from './Faux.jsx'
 import { Dash, Down, Github, PrismMark, Windows } from './icons.jsx'
@@ -116,7 +116,7 @@ export default function Site() {
   const demo = useDemoData()
   useEffect(() => {
     // headlines rise out of a mask; a spectrum line follows your progress
-    const stops = [setupHeadlineReveals(), setupSpectrumBar()]
+    const stops = [setupSmoothScroll(), setupHeadlineReveals(), setupSpectrumBar()]
     return () => stops.forEach((stop) => stop && stop())
   }, [])
   // The bar's self-running hover preview would cover the hero text on narrow screens, so it is for wide ones only.
