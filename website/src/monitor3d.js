@@ -9,8 +9,11 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { gsap } from 'gsap'
 
 const SW = 1000 // screen width in scene units (about CSS px on screen)
-const LW = 1600 // the film is laid out this wide and scaled down to SW, so it is drawn with more pixels than it shows (crisp text)
-const K = SW / LW
+// The film is laid out as wide as it is SHOWN on screen, so one layout pixel is one screen pixel and nothing is shrunk or
+// stretched (shrinking is what made it soft). LW follows the monitor's on-screen width; K turns layout pixels into scene units.
+const FIT = 1.04 // how much wider than the screen the view is (room for the bezel)
+let LW = 1100
+let K = SW / LW
 const BEZEL = 13 // side and top bezel
 const CHIN = 24 // extra bezel under the screen
 const NECK_LEN = 190
@@ -141,17 +144,21 @@ export function createMonitor(host, slot, { tone = 'black', still = false } = {}
     gl.setSize(w, h); css.setSize(w, h)
     camera.aspect = w / h; camera.fov = FOV; camera.updateProjectionMatrix()
     const totalH = -dims.footY + dims.top // foot to top of bezel, px
-    const fitW = dims.Wo * 1.1, fitH = totalH * 1.16
+    const fitW = dims.Wo * FIT, fitH = totalH * 1.12
     const t = Math.tan((FOV * Math.PI) / 360)
     const d = Math.max(fitW / (2 * t * camera.aspect), fitH / (2 * t))
     const cyWorld = totalH / 2 // world y of the middle of the monitor (foot is at y = 0)
     camera.position.set(0, cyWorld, d); camera.lookAt(0, cyWorld, 0)
+    // screen pixels per scene unit at the screen plane: lay the film out exactly that wide, so one layout pixel is one screen pixel
+    const want = Math.min(1700, Math.max(640, Math.round(SW * (h / (2 * d * t)))))
+    if (Math.abs(want - LW) >= 2) { LW = want; K = SW / LW; slot.style.width = LW + 'px'; screen.scale.setScalar(K) } // the film reflows; the observer below re-measures its height
     draw()
   }
 
   // ---- DOM: two layers inside the host, the monitor behind, the film in front ----
   host.dataset.three = ''
-  const aspectOf = (sh) => { const Wo = SW + BEZEL * 2, Ho = sh + BEZEL * 2 + CHIN; const totalH = Ho + NECK_LEN - 44 + 13 + 10; return (Wo * 1.1) / (totalH * 1.16) }
+  const aspectOf = (sh) => { const Wo = SW + BEZEL * 2, Ho = sh + BEZEL * 2 + CHIN; const totalH = Ho + NECK_LEN - 44 + 13 + 10; return (Wo * FIT) / (totalH * 1.12) }
+  LW = Math.min(1700, Math.max(640, Math.round(((host.clientWidth || 1100) * SW) / ((SW + BEZEL * 2) * FIT)))); K = SW / LW
   const guess = (LW * (680 / 1280) + 2 * Math.max(22, 0.044 * LW)) * K // the frame's height, before it is measured
   host.style.aspectRatio = String(aspectOf(guess))
   const layerStyle = (el) => { el.style.position = 'absolute'; el.style.inset = '0'; el.style.width = '100%'; el.style.height = '100%' }

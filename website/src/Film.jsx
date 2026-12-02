@@ -54,12 +54,12 @@ const superAt = (id, lt) => { const list = SUPERS[id]; if (!list) return null; c
 // The camera: [time in scene, selector or null for the wide shot, zoom, which match ('last'), mark].
 // mark: the motion graphics draw an outline round the subject and a line from the text super down to it.
 const CAMERA = {
-  intro: [[0, '.island.dock', 1.6], [0.4, null, 1]],
-  bar: [[0, '.island.side.left', 2.2, 0, 1], [1.5, '.island.dock', 1.9, 0, 1], [2.7, '.island.side.right', 2.2, 'last', 1], [3.7, null, 1]],
-  hover: [[0, '[data-app="browser"]', 1.6], [1.1, '.slot.force-hover .preview', 1.55, 0, 1], [3.9, null, 1.1]],
-  start: [[0, '[data-app="start"]', 1.6], [0.7, '.panel', 1.3, 0, 1]],
-  dock: [[0, '[data-app="code"]', 1.9], [0.8, '.ctx', 1.8, 0, 1]],
-  looks: [[0, '.island.dock', 1.25]],
+  intro: [[0, '.island.dock', 1.5], [0.35, null, 1]],
+  bar: [[0, '.island.side.left', 1.7, 0, 1], [1.15, '.island.dock', 1.55, 0, 1], [2.2, '.island.side.right', 1.7, 'last', 1], [3.2, null, 1]],
+  hover: [[0, '[data-app="browser"]', 1.45], [0.9, '.slot.force-hover .preview', 1.4, 0, 1], [3.3, null, 1]],
+  start: [[0, '[data-app="start"]', 1.45], [0.7, '.panel', 1.2, 0, 1], [1.8, null, 1]],
+  dock: [[0, '[data-app="code"]', 1.6], [0.8, '.ctx', 1.5, 0, 1], [2.1, null, 1]],
+  looks: [[0, null, 1]], // the whole bar, edge to edge, while the looks change
 }
 
 // Cursor targets: the last one whose time has passed. click: 'left' | 'right' ripples when it lands.
@@ -274,7 +274,7 @@ export default function Film({ look: baseLook, demo }) {
       // So the layer is only "moving" during the move; when it lands it is drawn again, sharp, at the new zoom.
       const el = cam.current
       const tl = gsap.timeline({ onStart: () => { el.style.willChange = 'transform' }, onComplete: () => { el.style.willChange = 'auto' } })
-      tl.to(el, { x, y, scale: s, duration: first ? 0.85 : 0.35, ease: first ? 'expo.inOut' : 'power2.out' })
+      tl.to(el, { x, y, scale: s, duration: first ? 0.8 : 0.55, ease: first ? 'expo.inOut' : 'power3.inOut' })
       camAnim.current = track(tl)
     }
     aim(true)
@@ -417,14 +417,12 @@ export default function Film({ look: baseLook, demo }) {
             </span>
           </div>
 
-          {mark && (
-            <svg className="s-film-mg" ref={mgEl} key={mark.key} aria-hidden="true">
-              <path className="mg-line" pathLength="1" />
-              <circle className="mg-dot" r="4" />
-              <rect className="mg-box" pathLength="1" x={mark.x - 6} y={mark.y - 6} width={mark.w + 12} height={mark.h + 12} rx="18" />
-            </svg>
-          )}
-          <span className="s-film-grain" aria-hidden="true" />
+          {/* one outline layer that stays in the page and is shown, moved or hidden (it can never pile up) */}
+          <svg className="s-film-mg" ref={mgEl} aria-hidden="true" style={{ display: mark ? undefined : 'none' }}>
+            <path className="mg-line" pathLength="1" />
+            <circle className="mg-dot" r="4" />
+            <rect className="mg-box" pathLength="1" x={mark ? mark.x - 6 : 0} y={mark ? mark.y - 6 : 0} width={mark ? mark.w + 12 : 0} height={mark ? mark.h + 12 : 0} rx="18" />
+          </svg>
 
           {/* cold open: words slammed onto black */}
           {scene.id === 'open' && (
