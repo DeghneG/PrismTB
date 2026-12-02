@@ -231,8 +231,8 @@ main p + p { margin-top: 14px; }
 .s-footer nav a { height: 40px; display: inline-flex; align-items: center; padding: 0 18px; border-radius: 99px; box-shadow: inset 0 0 0 1px var(--line); color: var(--ink-dim); font-size: 15px; transition: background-color .2s, color .2s; }
 .s-footer nav a:hover { background: rgba(255, 255, 255, .08); color: #fff; }
 .s-footer-note { margin: 0; max-width: 64ch; font-size: 14px; line-height: 1.6; color: var(--ink-mute); }
-.s-footer-mark { margin-top: 20px; font-size: min(21.5vw, 300px); font-weight: 800; letter-spacing: -.055em; line-height: .8; white-space: nowrap; user-select: none; cursor: default; }
-.fm-l { display: inline-block; color: rgba(255, 255, 255, .06); --glow: 0; text-shadow: 0 0 calc(var(--glow) * 44px) color-mix(in srgb, var(--c, #7cc4ff) calc(var(--glow) * 75%), transparent); }
+.s-footer-mark { margin-top: 8px; font-size: min(11vw, 150px); font-weight: 750; letter-spacing: -.05em; line-height: .85; white-space: nowrap; user-select: none; cursor: default; }
+.fm-l { display: inline-block; color: rgba(255, 255, 255, .05); --glow: 0; text-shadow: 0 0 calc(var(--glow) * 22px) color-mix(in srgb, var(--c, #7cc4ff) calc(var(--glow) * 45%), transparent); }
 
 /* ---------- the main live bar ---------- */
 .bar-host { position: fixed; inset: 0; z-index: 40; pointer-events: none; }

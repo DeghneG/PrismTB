@@ -79,8 +79,8 @@ export function setupFooterWordmark() {
     // 1. the sweep, tied to scroll
     const tl = gsap.timeline({ scrollTrigger: { trigger: footer, start: 'top 80%', end: 'bottom bottom', scrub: 0.6 } })
     letters.forEach((l, i) => {
-      tl.to(l, { color: rgba(cols[i], 0.85), duration: 0.35, ease: 'power2.out' }, i * 0.12)
-        .to(l, { color: rgba(cols[i], 0.2), duration: 0.6, ease: 'power2.inOut' }, i * 0.12 + 0.35)
+      tl.to(l, { color: rgba(cols[i], 0.4), duration: 0.35, ease: 'power2.out' }, i * 0.12)
+        .to(l, { color: rgba(cols[i], 0.1), duration: 0.6, ease: 'power2.inOut' }, i * 0.12 + 0.35)
     })
 
     // 2. the letters near the pointer lift and light up
@@ -90,7 +90,7 @@ export function setupFooterWordmark() {
         const r = l.getBoundingClientRect()
         const d = Math.hypot(e.clientX - (r.left + r.width / 2), (e.clientY - (r.top + r.height / 2)) * 0.55)
         const k = Math.max(0, 1 - d / (r.width * 1.7))
-        gsap.to(l, { y: -k * 24, scale: 1 + k * 0.045, '--glow': k, duration: 0.5, ease: 'power3.out', overwrite: 'auto' })
+        gsap.to(l, { y: -k * 12, scale: 1 + k * 0.03, '--glow': k, duration: 0.5, ease: 'power3.out', overwrite: 'auto' })
       })
     }
     const onLeave = () => gsap.to(letters, { y: 0, scale: 1, '--glow': 0, duration: 0.7, ease: 'power3.out', stagger: 0.015, overwrite: 'auto' })
@@ -104,7 +104,7 @@ export function setupFooterWordmark() {
   })
   // reduced motion: the letters just rest in their quiet tint
   mm.add('(prefers-reduced-motion: reduce)', () => {
-    letters.forEach((l, i) => { l.style.color = rgba(cols[i], 0.2) })
+    letters.forEach((l, i) => { l.style.color = rgba(cols[i], 0.1) })
     return () => letters.forEach((l) => { l.style.color = '' })
   })
   return () => mm.revert()
