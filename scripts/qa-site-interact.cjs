@@ -10,7 +10,8 @@ app.whenReady().then(async () => {
   const errors = []
   win.webContents.on('console-message', (e) => { if (e.level === 'error') errors.push(e.message) })
   const js = (c) => win.webContents.executeJavaScript(c)
-  const resizeTo = async (w, h) => { for (let i = 0; i < 20; i++) { win.setContentSize(w, h); await wait(250); const [cw] = win.getContentSize(); if (cw === w) return } throw new Error('window did not resize to ' + w) }
+  // an off-screen test window can come out a few pixels wider than asked, so the width check allows a little slack
+  const resizeTo = async (w, h) => { for (let i = 0; i < 20; i++) { win.setContentSize(w, h); await wait(250); const [cw] = win.getContentSize(); if (Math.abs(cw - w) <= 20) return } throw new Error('window did not resize to ' + w) }
   const load = async () => { await win.loadFile(path.join(__dirname, '..', 'website', 'dist', 'index.html')); await wait(2400) }
   const test = async (name, fn) => {
     try { results.push([name, (await fn()) === false ? 'FAIL' : 'PASS']) } catch (e) { results.push([name, 'FAIL ' + String(e.message || e).slice(0, 90)]) }
