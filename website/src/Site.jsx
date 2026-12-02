@@ -10,7 +10,7 @@ import { SITE, releaseUrl, latestUrl } from './site.config.js'
 import Stage from './Stage.jsx'
 import Film from './Film.jsx'
 import Faq from './Faq.jsx'
-import { setupHeadlineReveals, setupSpectrumBar, setupSmoothScroll } from './reveals.js'
+import { setupHeadlineReveals, setupSpectrumBar, setupSmoothScroll, setupFooterWordmark } from './reveals.js'
 import { PrismInterlude } from './Interludes.jsx'
 import { Win, CodeBody, BrowserBody, PlayerBody, DEMO_TRACK } from './Faux.jsx'
 import { Dash, Down, Github, PrismMark, Windows } from './icons.jsx'
@@ -116,7 +116,7 @@ export default function Site() {
   const demo = useDemoData()
   useEffect(() => {
     // headlines rise out of a mask; a spectrum line follows your progress
-    const stops = [setupSmoothScroll(), setupHeadlineReveals(), setupSpectrumBar()]
+    const stops = [setupSmoothScroll(), setupHeadlineReveals(), setupSpectrumBar(), setupFooterWordmark()]
     return () => stops.forEach((stop) => stop && stop())
   }, [])
   // The bar's self-running hover preview would cover the hero text on narrow screens, so it is for wide ones only.
@@ -359,16 +359,19 @@ export default function Site() {
       </main>
 
       <footer className="s-footer">
-        <div className="s-footer-top">
-          <span className="s-brand"><PrismMark size={26} />PrismTB</span>
+        <div className="s-footer-main">
+          <div>
+            <p className="s-footer-line">Your taskbar, in glass.</p>
+            <p className="s-footer-sub">Free for Windows. Made by {SITE.author}, with the source on GitHub.</p>
+          </div>
           <nav aria-label="Footer">
             <a href={SITE.repo}>GitHub</a>
             <a href={`${SITE.repo}/issues`}>Report a problem</a>
             <a href="#top">Back to top</a>
           </nav>
         </div>
-        <p>Made by {SITE.author}. Free, with the source on GitHub.</p>
-        <p className="s-mute">Every bar on this page is the real PrismTB interface running on sample data: the weather, system numbers, music, windows and desktops are made up.</p>
+        <p className="s-footer-note">Every bar on this page is the real PrismTB interface running on sample data: the weather, system numbers, music, windows and desktops are made up.</p>
+        <div className="s-footer-mark" aria-hidden="true">{[...'PrismTB'].map((ch, i) => <span className="fm-l" key={i}>{ch}</span>)}</div>
       </footer>
 
       {/* The main live bar. It is the real app UI, fixed to the bottom of the viewport. */}
