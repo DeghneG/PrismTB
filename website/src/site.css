@@ -120,7 +120,8 @@ main p + p { margin-top: 14px; }
 .s-phone-note { display: none; }
 
 /* ---------- sections ---------- */
-.s-section { padding: clamp(64px, 10vh, 112px) var(--pad); content-visibility: auto; contain-intrinsic-size: auto 820px; }
+/* no content-visibility here: skipping offscreen sections made the page change height (and stall) as you scrolled into them */
+.s-section { padding: clamp(64px, 10vh, 112px) var(--pad); overflow-x: clip; } /* clip, not hidden: keeps sticky elements working */
 .s-section > * { max-width: 1280px; margin-left: auto; margin-right: auto; }
 .s-intro { margin-bottom: 40px !important; }
 .s-intro p { max-width: 52ch; }

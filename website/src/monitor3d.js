@@ -1,9 +1,9 @@
-// A 3D desktop monitor drawn with three.js, with the page's live film standing in for its screen.
-// WebGL draws the monitor (bezel, back, neck, base, shadow) and CSS3DRenderer places the film's real DOM on the
-// screen plane with the same camera, so the picture stays sharp and the film keeps running as ordinary HTML.
-// Units are CSS pixels. The screen is SW wide; the monitor is built round it.
+// A 3D desktop monitor drawn with three.js, with the page's live film as its screen.
+// WebGL draws the monitor (bezel, back, neck, base, shadow). The film is NOT projected into the 3D scene: a projected plane
+// is resampled on its way to the screen, which softens every letter. The monitor faces the camera and never moves, so the
+// film is simply laid over the screen area as an ordinary flat element, at whole-pixel coordinates and exactly the size it
+// is shown, which is as sharp as anything on a web page. Units are CSS pixels; the screen is SW scene units wide.
 import * as THREE from 'three'
-import { CSS3DRenderer, CSS3DObject } from 'three/examples/jsm/renderers/CSS3DRenderer.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { gsap } from 'gsap'
@@ -54,7 +54,6 @@ export function createMonitor(host, slot, { tone = 'black', still = false } = {}
   gl.toneMappingExposure = 1.05
   gl.setClearColor(0x000000, 0)
 
-  const css = new CSS3DRenderer()
   const scene = new THREE.Scene()
   const pm = new THREE.PMREMGenerator(gl)
   const env = pm.fromScene(new RoomEnvironment(), 0.04).texture
@@ -82,7 +81,6 @@ export function createMonitor(host, slot, { tone = 'black', still = false } = {}
   // ---- the monitor: pivot (turns about the foot) > rig (screen centre is its origin) ----
   const pivot = new THREE.Group(); scene.add(pivot)
   const rig = new THREE.Group(); pivot.add(rig)
-  const screen = new CSS3DObject(slot); screen.position.set(0, 0, 0.3); screen.scale.setScalar(K); rig.add(screen)
   const body = new THREE.Group(); rig.add(body)
   const disposables = []
   const own = (o) => { disposables.push(o); return o }
@@ -137,11 +135,11 @@ export function createMonitor(host, slot, { tone = 'black', still = false } = {}
   const camera = new THREE.PerspectiveCamera(FOV, 1, 20, 12000)
   // The monitor is still: it is drawn when something changes (size, colour), not every frame. A moving 3D layer is
   // what makes text soft, and a still one costs nothing while idle.
-  const draw = () => { gl.render(scene, camera); css.render(scene, camera) }
+  const draw = () => gl.render(scene, camera)
   function layout() {
     if (!dims) return
     const w = host.clientWidth || 1000, h = host.clientHeight || 700
-    gl.setSize(w, h); css.setSize(w, h)
+    gl.setSize(w, h)
     camera.aspect = w / h; camera.fov = FOV; camera.updateProjectionMatrix()
     const totalH = -dims.footY + dims.top // foot to top of bezel, px
     const fitW = dims.Wo * FIT, fitH = totalH * 1.12
@@ -151,7 +149,12 @@ export function createMonitor(host, slot, { tone = 'black', still = false } = {}
     camera.position.set(0, cyWorld, d); camera.lookAt(0, cyWorld, 0)
     // screen pixels per scene unit at the screen plane: lay the film out exactly that wide, so one layout pixel is one screen pixel
     const want = Math.min(1700, Math.max(640, Math.round(SW * (h / (2 * d * t)))))
-    if (Math.abs(want - LW) >= 2) { LW = want; K = SW / LW; slot.style.width = LW + 'px'; screen.scale.setScalar(K) } // the film reflows; the observer below re-measures its height
+    if (Math.abs(want - LW) >= 2) { LW = want; K = SW / LW; slot.style.width = LW + 'px' } // the film reflows; the observer below re-measures its height
+    // lay the film over the screen: the screen's centre is at world y = -footY (the foot stands at y = 0), straight in front of the camera
+    const ppu = h / (2 * d * t)
+    const cyPx = h / 2 - (-dims.footY - cyWorld) * ppu
+    slot.style.left = Math.round(w / 2 - LW / 2) + 'px'
+    slot.style.top = Math.round(cyPx - slot.offsetHeight / 2) + 'px'
     draw()
   }
 
@@ -163,11 +166,12 @@ export function createMonitor(host, slot, { tone = 'black', still = false } = {}
   host.style.aspectRatio = String(aspectOf(guess))
   const layerStyle = (el) => { el.style.position = 'absolute'; el.style.inset = '0'; el.style.width = '100%'; el.style.height = '100%' }
   layerStyle(gl.domElement); gl.domElement.style.pointerEvents = 'none'; gl.domElement.setAttribute('aria-hidden', 'true')
-  layerStyle(css.domElement)
+  // the film sits on top of the monitor drawing, as a plain positioned element (no transform: whole pixels, no resampling)
+  slot.style.position = 'absolute'; slot.style.zIndex = '2'
   slot.dataset.three = ''
   slot.style.width = LW + 'px'
   host.appendChild(gl.domElement)
-  host.appendChild(css.domElement)
+  host.appendChild(slot) // after the canvas, so it is drawn on top
   build(guess)
   layout()
 
@@ -207,10 +211,10 @@ export function createMonitor(host, slot, { tone = 'black', still = false } = {}
     dispose() {
       ro.disconnect(); cancelAnimationFrame(roFrame)
       // hand the film back to the page before the layers go
-      slot.style.width = ''; slot.style.removeProperty('--sheen'); delete slot.dataset.three
+      slot.style.width = ''; slot.style.position = ''; slot.style.zIndex = ''; slot.style.left = ''; slot.style.top = ''; slot.style.removeProperty('--sheen'); delete slot.dataset.three
       if (slot.parentNode) slot.parentNode.removeChild(slot)
       host.appendChild(slot)
-      gl.domElement.remove(); css.domElement.remove()
+      gl.domElement.remove()
       host.style.aspectRatio = ''; delete host.dataset.three; delete host.dataset.tone
       disposables.splice(0).forEach((d) => d.dispose && d.dispose())
       Object.values(mats).forEach((m) => m.dispose())

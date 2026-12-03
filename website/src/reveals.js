@@ -44,7 +44,16 @@ export function setupSmoothScroll() {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
   const lenis = new Lenis({
     lerp: 0.09, smoothWheel: true, anchors: true,
-    prevent: (node) => !!(node.closest && node.closest('.panel, [data-lenis-prevent]')),
+    // hand the wheel back to the browser only over something that really scrolls on its own (a long Start menu list, the
+    // settings panel), never just because the pointer is over a panel: switching between the two is what made scrolling jump
+    prevent: (node) => {
+      for (let n = node; n && n !== document.body && n.nodeType === 1; n = n.parentElement) {
+        if (n.hasAttribute('data-lenis-prevent')) return true
+        const oy = getComputedStyle(n).overflowY
+        if ((oy === 'auto' || oy === 'scroll') && n.scrollHeight > n.clientHeight + 1) return true
+      }
+      return false
+    },
   })
   lenis.on('scroll', ScrollTrigger.update)
   const tick = (t) => lenis.raf(t * 1000)

@@ -72,7 +72,7 @@ const RIBBON_FRAG = /* glsl */ `
 export function createPrismScene(host) {
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' })
   if (!renderer.getContext()) throw new Error('no webgl')
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5))
   renderer.toneMapping = THREE.NoToneMapping // the output pass tone-maps once, at the end
   renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block'
   renderer.domElement.setAttribute('aria-hidden', 'true')
@@ -142,7 +142,7 @@ export function createPrismScene(host) {
   const dustPts = new THREE.Points(dustGeo, dustMat); scene.add(dustPts)
 
   // ---- glow: only the hot cores bloom ----
-  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }))
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 2 }))
   composer.addPass(new RenderPass(scene, camera))
   const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.16, 0.45, 1.0)
   composer.addPass(bloom)
@@ -151,7 +151,7 @@ export function createPrismScene(host) {
   let w = 1, h = 1, dirty = true, progress = 0
   const size = () => {
     w = host.clientWidth || 1200; h = host.clientHeight || 700
-    renderer.setSize(w, h, false); composer.setSize(w, h)
+    renderer.setSize(w, h, false); composer.setSize(w, h); bloom.setSize(Math.round(w / 2), Math.round(h / 2)) // the glow is soft anyway: half resolution costs a quarter
     camera.aspect = w / h
     camera.fov = w / h < 1.2 ? 44 : 30
     camera.updateProjectionMatrix(); dirty = true
@@ -178,7 +178,12 @@ export function createPrismScene(host) {
   host.appendChild(renderer.domElement)
   const ro = new ResizeObserver(size)
   ro.observe(host)
-  size(); setProgress(0)
+  size()
+  // Prepare every material's shader now, while the page loads, so the first frames inside the scene do not stall
+  // (hidden objects would otherwise be prepared the moment they first appear, mid-scroll).
+  prismGroup.visible = true; tb.visible = true
+  try { renderer.compile(scene, camera); composer.render() } catch { /* prepared on first use instead */ }
+  setProgress(0)
   loop()
 
   return {
