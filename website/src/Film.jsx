@@ -57,7 +57,7 @@ const CAMERA = {
   intro: [[0, '.island.dock', 1.5], [0.35, null, 1]],
   bar: [[0, '.island.side.left', 1.7, 0, 1], [1.15, '.island.dock', 1.55, 0, 1], [2.2, '.island.side.right', 1.7, 'last', 1], [3.2, null, 1]],
   hover: [[0, '[data-app="browser"]', 1.45], [0.9, '.slot.force-hover .preview', 1.4, 0, 1], [3.3, null, 1]],
-  start: [[0, '[data-app="start"]', 1.45], [0.7, '.panel', 1.2, 0, 1], [1.8, null, 1]],
+  start: [[0, '[data-app="start"]', 1.45], [0.7, '.launcher', 1.2, 0, 1], [1.8, null, 1]], // .launcher, not .panel: every dock icon's hidden preview card is a .panel too
   dock: [[0, '[data-app="code"]', 1.6], [0.8, '.ctx', 1.5, 0, 1], [2.1, null, 1]],
   looks: [[0, null, 1]], // the whole bar, edge to edge, while the looks change
 }
