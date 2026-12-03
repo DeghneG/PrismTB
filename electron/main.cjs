@@ -1,5 +1,6 @@
-const { app, BrowserWindow, screen, ipcMain, shell, desktopCapturer, nativeImage } = require('electron')
+const { app, BrowserWindow, screen, ipcMain, shell, desktopCapturer, nativeImage, powerMonitor, globalShortcut } = require('electron')
 const appbar = require('./appbar.cjs')
+const { createSelfHeal } = require('./selfheal.cjs')
 const taskbar = require('./taskbar.cjs')
 const tray = require('./tray.cjs')
 const { initUpdater } = require('./updater.cjs')
@@ -249,12 +250,16 @@ function createBarWindow(d) {
   w.on('move', schedulePin)
   w.on('resize', schedulePin)
   w.on('blur', () => { if (!w.isDestroyed()) w.webContents.send('blur') })
+  w.on('unresponsive', () => setTimeout(() => selfHeal && selfHeal.checkBars('window unresponsive'), 3000))
+  w.webContents.on('render-process-gone', () => setTimeout(() => selfHeal && selfHeal.rebuildBars('bar page gone'), 500))
   // Closing any bar (Alt+F4, taskkill) quits PrismTB so the stock taskbar comes back; syncBars closes windows quietly.
   w.on('closed', () => { if (!w.quietClose) app.quit() })
   if (process.env.VITE_DEV) w.loadURL('http://localhost:5173')
   else w.loadFile(path.join(__dirname, '..', 'dist', 'index.html'))
   return w
 }
+
+let selfHeal = null // created once the app is ready (selfheal.cjs)
 
 // Make the set of bar windows match the monitors (and the "Show bar on" setting).
 function syncBars() {
@@ -711,6 +716,8 @@ app.whenReady().then(() => {
   syncBars()
   loadStoreApps() // warm the Store-app list (and its logos) in the background
   applyLogin()
+  selfHeal = createSelfHeal({ app, powerMonitor, globalShortcut, barWindows, appbar, syncBars, schedulePin, restoreTaskbar, logFile: path.join(app.getPath('userData'), 'selfheal.log') })
+  selfHeal.start()
   // Plugging a monitor in or out, or changing resolution, rebuilds the set of bars.
   let displayTimer = null
   const displaysChanged = () => { clearTimeout(displayTimer); displayTimer = setTimeout(() => { syncBars(); schedulePin() }, 300) }

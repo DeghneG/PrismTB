@@ -178,6 +178,7 @@ export default function SettingsPanel({ settings, update, onClose, onResetDock, 
         </div>
       )}
       {!embedded && window.prism && <small className="hint-line">Closes the bar and brings back the Windows taskbar. Open PrismTB again from the Start menu any time.</small>}
+      {!embedded && window.prism && <small className="hint-line">If the taskbar ever disappears: press Ctrl+Alt+Shift+T. It brings back the Windows taskbar and closes PrismTB.</small>}
 
       <div className="group-title">Appearance</div>
       <div className="skin-grid" role="radiogroup" aria-label="Skin">
