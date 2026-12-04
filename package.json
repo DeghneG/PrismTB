@@ -1,6 +1,6 @@
 {
   "name": "prismtb",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "main": "electron/main.cjs",
@@ -70,7 +70,8 @@
       "node_modules/get-windows/**",
       "node_modules/koffi/**",
       "electron/audio-host.ps1",
-      "electron/storeapps.ps1"
+      "electron/storeapps.ps1",
+      "electron/failsafe.ps1"
     ],
     "win": {
       "target": [

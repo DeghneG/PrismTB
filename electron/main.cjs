@@ -1,6 +1,7 @@
 const { app, BrowserWindow, screen, ipcMain, shell, desktopCapturer, nativeImage, powerMonitor, globalShortcut } = require('electron')
 const appbar = require('./appbar.cjs')
 const { createSelfHeal } = require('./selfheal.cjs')
+const { startFailsafe } = require('./failsafe.cjs')
 const taskbar = require('./taskbar.cjs')
 const tray = require('./tray.cjs')
 const { initUpdater } = require('./updater.cjs')
@@ -8,8 +9,11 @@ const { extractIcon } = require('./icons.cjs')
 const { fullscreenWindows, HELPER_TITLES } = require('./fullscreen.cjs')
 const { closeWindow, focusWindow, pressWinKey, sendCombo } = require('./winctl.cjs')
 
-// Memory: run the GPU in the main process (one fewer process) and make V8 favor small heaps.
-app.commandLine.appendSwitch('in-process-gpu')
+// The GPU runs in its own process, so a graphics reset (common right after login) can't stall the whole app.
+// If the bar still won't draw, PrismTB relaunches itself once with --prismtb-software: drawing without the GPU.
+const SOFTWARE = process.argv.includes('--prismtb-software')
+if (SOFTWARE) app.disableHardwareAcceleration()
+// Memory: make V8 favor small heaps.
 app.commandLine.appendSwitch('js-flags', '--lite-mode --max-old-space-size=48')
 const path = require('path')
 const fs = require('fs')
@@ -245,13 +249,14 @@ function createBarWindow(d) {
     hasShadow: false,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true },
   })
+  w.__born = Date.now()
   w.setAlwaysOnTop(true, 'screen-saver')
   w.setIgnoreMouseEvents(true, { forward: true })
   w.on('move', schedulePin)
   w.on('resize', schedulePin)
   w.on('blur', () => { if (!w.isDestroyed()) w.webContents.send('blur') })
-  w.on('unresponsive', () => setTimeout(() => selfHeal && selfHeal.checkBars('window unresponsive'), 3000))
-  w.webContents.on('render-process-gone', () => setTimeout(() => selfHeal && selfHeal.rebuildBars('bar page gone'), 500))
+  w.on('unresponsive', () => { if (selfHeal) { selfHeal.setHealth(false, 'window unresponsive'); setTimeout(() => selfHeal.checkBars('window unresponsive'), 3000) } })
+  w.webContents.on('render-process-gone', () => { if (selfHeal) { selfHeal.setHealth(false, 'bar page gone'); setTimeout(() => selfHeal.rebuildBars('bar page gone'), 500) } })
   // Closing any bar (Alt+F4, taskkill) quits PrismTB so the stock taskbar comes back; syncBars closes windows quietly.
   w.on('closed', () => { if (!w.quietClose) app.quit() })
   if (process.env.VITE_DEV) w.loadURL('http://localhost:5173')
@@ -469,7 +474,29 @@ function scanApps() {
   return appsCache
 }
 
-if (!app.requestSingleInstanceLock()) app.quit()
+const gotLock = app.requestSingleInstanceLock()
+if (!gotLock) app.quit()
+
+// ---------- startup timeline and failsafe ----------
+const healLog = () => path.join(app.getPath('userData'), 'selfheal.log')
+const heartbeatFile = () => path.join(app.getPath('userData'), 'heartbeat')
+// One line per startup step, with the time since PrismTB started and since Windows started, to see how fast it comes up.
+function timeline(step) {
+  try {
+    const f = healLog()
+    try { if (fs.statSync(f).size > 256 * 1024) fs.renameSync(f, f + '.old') } catch { /* no log yet */ }
+    fs.appendFileSync(f, new Date().toISOString() + ' startup +' + process.uptime().toFixed(1) + 's (PC up ' + Math.round(os.uptime()) + 's): ' + step + '\n')
+  } catch { /* no log */ }
+}
+if (gotLock) timeline('launched' + (SOFTWARE ? ' in software drawing mode' : ''))
+// A separate, tiny helper brings the Windows taskbar back if PrismTB exits, crashes or freezes (see failsafe.ps1).
+// It lives outside PrismTB on purpose: a frozen or killed PrismTB can't restore anything itself.
+if (gotLock) {
+  try {
+    const p = startFailsafe({ script: unpacked(path.join(__dirname, 'failsafe.ps1')), parentPid: process.pid, heartbeat: heartbeatFile(), settings: settingsFile(), log: healLog() })
+    p.on('error', () => timeline('failsafe helper could not start'))
+  } catch (e) { timeline('failsafe helper could not start: ' + e.message) }
+}
 // Opening PrismTB again (Start menu, shortcut) while it runs shows its settings, so the click visibly does something.
 // Wait a moment: the launch itself steals focus, which would close the panel straight away.
 app.on('second-instance', () => setTimeout(() => { const w = [...barWindows.values()].find((b) => !b.isDestroyed()); if (w) { w.webContents.send('open-settings'); w.focus(); w.webContents.focus() } }, 700))
@@ -478,6 +505,7 @@ let settings
 // Opt-in: auto-hide the original taskbar. 'taskbarRestoreTo' is a marker saved to disk while we
 // are holding the taskbar hidden, so a crash can be repaired on the next launch.
 let taskbarWatch = null
+let barsOk = false // true while the self-checks see the bars answering and drawing
 let taskbarHold = false // true while the hidden-icons flyout needs the taskbar window to exist
 function restoreTaskbar() {
   clearInterval(taskbarWatch); taskbarWatch = null
@@ -492,6 +520,7 @@ function restoreTaskbar() {
 function applyTaskbar() {
   try {
     if (!settings.hideTaskbar) return restoreTaskbar()
+    if (!barsOk) return // the Windows taskbar stays until PrismTB's bar has actually drawn
     if (settings.taskbarRestoreTo === null && !taskbar.isAutoHide()) {
       settings.taskbarRestoreTo = false // it was NOT auto-hide before us; remember that
     }
@@ -506,7 +535,7 @@ function applyTaskbar() {
     // Windows re-shows the taskbar after explorer restarts or when an app flashes; keep it hidden.
     if (!taskbarWatch) taskbarWatch = setInterval(() => {
       try {
-        if (taskbarHold) return
+        if (taskbarHold || !barsOk) return
         if (taskbar.anyVisible('primary')) taskbar.setHidden('primary', true)
         if (settings.bars !== 'primary' && taskbar.anyVisible('secondary')) taskbar.setHidden('secondary', true)
       } catch {}
@@ -712,12 +741,13 @@ app.whenReady().then(() => {
   })
   ipcMain.on('take-focus', (e) => { const w = BrowserWindow.fromWebContents(e.sender); w?.focus(); w?.webContents.focus() })
 
+  timeline('ready')
   restoreTaskbar() // repair a previous unclean exit before doing anything else
+  selfHeal = createSelfHeal({ app, powerMonitor, globalShortcut, barWindows, appbar, syncBars, schedulePin, restoreTaskbar, logFile: healLog(), onHealth, onStuck })
   syncBars()
-  loadStoreApps() // warm the Store-app list (and its logos) in the background
-  applyLogin()
-  selfHeal = createSelfHeal({ app, powerMonitor, globalShortcut, barWindows, appbar, syncBars, schedulePin, restoreTaskbar, logFile: path.join(app.getPath('userData'), 'selfheal.log') })
+  timeline('bars created')
   selfHeal.start()
+  applyLogin()
   // Plugging a monitor in or out, or changing resolution, rebuilds the set of bars.
   let displayTimer = null
   const displaysChanged = () => { clearTimeout(displayTimer); displayTimer = setTimeout(() => { syncBars(); schedulePin() }, 300) }
@@ -732,8 +762,46 @@ app.whenReady().then(() => {
   // Each poll spawns a helper process, so skip a tick if the last one is still running.
   const every = (ms, fn) => { let busy = false; setInterval(async () => { if (busy) return; busy = true; try { await fn() } finally { busy = false } }, ms) }
   every(2000, async () => push('windows', await sampleWindows()))
-  every(15000, async () => push('nowplaying', await sampleNowPlaying())) // each check starts PowerShell, so keep it infrequent
+  // Not needed for the first paint: start once the bar has drawn (or after 20 s at the latest), so login stays quick.
+  let extrasStarted = false
+  startExtras = () => {
+    if (extrasStarted) return
+    extrasStarted = true
+    loadStoreApps() // warm the Store-app list (and its logos) in the background
+    every(15000, async () => push('nowplaying', await sampleNowPlaying())) // each check starts PowerShell, so keep it infrequent
+  }
+  setTimeout(startExtras, 20000)
+  // The heartbeat the failsafe helper watches: written only while the bars are healthy.
+  setInterval(() => { if (barsOk) fs.writeFile(heartbeatFile(), String(Date.now()), () => {}) }, 2000)
 })
+
+let startExtras = () => {}
+let firstHealthy = true
+// Healthy bars: hide the Windows taskbar (if that's the setting). Not healthy: show it, so there's always a taskbar.
+function onHealth(ok, why) {
+  barsOk = ok
+  if (ok) {
+    try { fs.writeFileSync(heartbeatFile(), String(Date.now())) } catch { /* the next beat writes it */ }
+    if (firstHealthy) { firstHealthy = false; timeline('bar drawn') }
+    applyTaskbar()
+    if (settings.hideTaskbar) timeline('Windows taskbar hidden')
+    startExtras()
+  } else {
+    timeline('bar not healthy (' + why + '): Windows taskbar shown')
+    if (settings.hideTaskbar) {
+      clearInterval(taskbarWatch); taskbarWatch = null
+      try { taskbar.setWindowsHidden(false) } catch { /* best effort */ }
+      try { if (settings.taskbarRestoreTo === false) taskbar.setAutoHide(false) } catch { /* best effort */ }
+    }
+  }
+}
+// Two rebuilds didn't get the bar drawing: relaunch once without the GPU.
+function onStuck(why) {
+  if (SOFTWARE) { timeline('still not drawing in software mode (' + why + '): keeping the Windows taskbar'); return }
+  timeline('relaunching in software drawing mode (' + why + ')')
+  app.relaunch({ args: [...process.argv.slice(1), '--prismtb-software'] })
+  app.quit()
+}
 
 // Whitelisted launch commands, keyed by pinned app id.
 const LAUNCHERS = {
@@ -750,4 +818,4 @@ const LAUNCHERS = {
   widgets: ['ms-widgets:'],
 }
 
-app.on('window-all-closed', () => app.quit())
+app.on('window-all-closed', () => { /* stay running: a rebuild closes every bar for a moment */ })

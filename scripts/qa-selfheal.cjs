@@ -30,7 +30,7 @@ function fakeWindow({ paint = 'ok', page = 'ok', visible = true, state = 'visibl
 function rig(opts = {}) {
   const logFile = path.join(os.tmpdir(), 'selfheal-test-' + Date.now() + '-' + Math.random().toString(16).slice(2) + '.log')
   let t = 1000000
-  const calls = { syncBars: 0, release: 0, pin: 0, restore: 0, quit: 0 }
+  const calls = { syncBars: 0, release: 0, pin: 0, restore: 0, quit: 0, health: [], stuck: 0 }
   const barWindows = new Map(opts.windows || [[1, fakeWindow()]])
   const handlers = {}
   const app = { on: (ev, fn) => { (handlers['app:' + ev] ||= []).push(fn) }, quit: () => { calls.quit++ } }
@@ -41,50 +41,81 @@ function rig(opts = {}) {
     app, powerMonitor, globalShortcut, barWindows,
     appbar: { release: () => { calls.release++ } },
     syncBars: () => { calls.syncBars++ }, schedulePin: () => { calls.pin++ }, restoreTaskbar: () => { calls.restore++ },
-    logFile, now: () => t, recheckMs: 20, wakeMs: 20, everyMs: 50, ...(opts.deps || {}),
+    onHealth: (ok) => calls.health.push(ok), onStuck: () => { calls.stuck++ },
+    logFile, now: () => t, recheckMs: 20, wakeMs: 20, everyMs: 50, firstChecks: [], ...(opts.deps || {}),
   })
   return { heal, calls, barWindows, handlers, registered, logFile, advance: (ms) => { t += ms } }
 }
 
 ;(async () => {
-  await test('a healthy bar (answers and draws) is left alone', async () => { const r = rig(); await r.heal.checkBars('t'); await r.heal.checkBars('t'); return r.calls.syncBars === 0 && r.barWindows.size === 1 })
+  await test('a healthy bar (answers and draws) is left alone and reported healthy once', async () => { const r = rig(); await r.heal.checkBars('t'); await r.heal.checkBars('t'); return r.calls.syncBars === 0 && r.barWindows.size === 1 && r.calls.health.join() === 'true' })
 
-  await test('a page that stops answering gets the bars rebuilt', async () => {
+  await test('a page that stops answering: reported unhealthy at once, rebuilt after the second failed check', async () => {
     const r = rig({ windows: [[1, fakeWindow({ page: 'dead' })]] })
     await r.heal.checkBars('t')
-    return r.calls.syncBars === 1 && r.calls.release === 1 && r.calls.pin === 1 && r.barWindows.size === 0
+    const first = r.calls.syncBars === 0 && r.calls.health.join() === 'false'
+    await wait(60) // the scheduled re-check runs
+    return first && r.calls.syncBars === 1 && r.calls.release === 1 && r.calls.pin === 1
   })
 
   await test('a bar that draws nothing is rebuilt only after two checks in a row', async () => {
     const r = rig({ windows: [[1, fakeWindow({ paint: 'blank' })]] })
     await r.heal.checkBars('t')
     const afterFirst = r.calls.syncBars
-    await wait(60) // the scheduled re-check runs
+    await wait(60)
     return afterFirst === 0 && r.calls.syncBars === 1
   })
 
-  await test('a bar that was blank once and then draws again is not rebuilt', async () => {
+  await test('a bar that was blank once and then draws again is not rebuilt, and is healthy again', async () => {
     const w = fakeWindow({ paint: 'blank' })
     const r = rig({ windows: [[1, w]] })
     await r.heal.checkBars('t'); w.paint = 'ok'; await wait(60); await r.heal.checkBars('t')
-    return r.calls.syncBars === 0 && !w.__blank
+    return r.calls.syncBars === 0 && r.calls.health.join() === 'false,true'
+  })
+
+  await test('a new bar gets time to draw: blank while young is "not healthy" but never rebuilt', async () => {
+    const w = fakeWindow({ paint: 'blank' }); w.__born = 1000000
+    const r = rig({ windows: [[1, w]] })
+    for (let i = 0; i < 4; i++) { await r.heal.checkBars('t'); await wait(30) }
+    const young = r.calls.syncBars === 0 && r.calls.health.join() === 'false'
+    r.advance(16000); await r.heal.checkBars('t'); await wait(60)
+    return young && r.calls.syncBars === 1
+  })
+
+  await test('a slow check is not run twice at once', async () => {
+    let calls = 0
+    const w = fakeWindow(); w.webContents.executeJavaScript = () => { calls++; return new Promise((res) => setTimeout(() => res('visible'), 40)) }
+    const r = rig({ windows: [[1, w]] })
+    await Promise.all([r.heal.checkBars('a'), r.heal.checkBars('b')])
+    return calls === 1
+  })
+
+  await test('a page that never answers times out (answerMs) instead of hanging the checks', async () => {
+    const w = fakeWindow(); w.webContents.executeJavaScript = () => new Promise(() => {})
+    const r = rig({ windows: [[1, w]], deps: { answerMs: 30 } })
+    await r.heal.checkBars('t')
+    return r.calls.health.join() === 'false'
   })
 
   await test('a hidden window is not judged on its drawing', async () => { const r = rig({ windows: [[1, fakeWindow({ paint: 'blank', visible: false })]] }); await r.heal.checkBars('t'); await r.heal.checkBars('t'); return r.calls.syncBars === 0 })
 
   await test('a page the browser reports as hidden (covered) is not judged on its drawing', async () => { const r = rig({ windows: [[1, fakeWindow({ paint: 'blank', state: 'hidden' })]] }); await r.heal.checkBars('t'); await r.heal.checkBars('t'); await wait(60); return r.calls.syncBars === 0 })
 
-  await test('after three rebuilds in ten minutes it stops trying, and tries again once they are old', async () => {
+  await test('after two rebuilds in ten minutes it stops and asks for software mode once; tries again once they are old', async () => {
     const r = rig(); const out = []
     for (let i = 0; i < 4; i++) { out.push(r.heal.rebuildBars('x' + i)); r.advance(21000) }
+    const stuck = r.calls.stuck
     r.advance(600000); out.push(r.heal.rebuildBars('later'))
-    return out.join() === 'true,true,true,false,true' && r.calls.syncBars === 4
+    return out.join() === 'true,true,false,false,true' && r.calls.syncBars === 3 && stuck === 1
   })
 
-  await test('rebuilding closes the old windows quietly, so PrismTB does not quit', async () => {
-    const w = fakeWindow({ page: 'dead' }); const r = rig({ windows: [[1, w]] })
-    await r.heal.checkBars('t')
-    return w.quietClose === true && w.destroyed === true && r.calls.quit === 0
+  await test('rebuilding makes the new bars first, then closes the old ones quietly, so PrismTB does not quit', async () => {
+    const w = fakeWindow(); const r = rig({ windows: [[1, w]] })
+    let oldAliveDuringSync = null
+    r.heal.stop()
+    const r2 = rig({ windows: [[1, w]], deps: { syncBars: () => { oldAliveDuringSync = !w.destroyed; r2.calls.syncBars++ } } })
+    r2.heal.rebuildBars('t')
+    return oldAliveDuringSync === true && w.quietClose === true && w.destroyed === true && r2.calls.quit === 0 && r.calls.quit === 0
   })
 
   await test('it never churns: a second rebuild within 20 seconds is refused, and allowed after', async () => {
@@ -92,10 +123,10 @@ function rig(opts = {}) {
     return first === true && second === false && third === true && r.calls.syncBars === 2
   })
 
-  await test('every rebuild is written to the log with its reason', async () => {
+  await test('every rebuild and health change is written to the log with its reason', async () => {
     const r = rig(); r.heal.rebuildBars('test reason')
     const text = fs.readFileSync(r.logFile, 'utf8'); fs.unlinkSync(r.logFile)
-    return text.includes('rebuilding the bars: test reason')
+    return text.includes('rebuilding the bars: test reason') && text.includes('bars not healthy: test reason')
   })
 
   await test('the rescue shortcut is Ctrl+Alt+Shift+T and brings back the taskbar and quits', async () => {
@@ -109,7 +140,15 @@ function rig(opts = {}) {
 
   await test('the shortcut is released when PrismTB quits', async () => { const r = rig(); r.heal.start(); r.handlers['app:will-quit'].forEach((f) => f()); r.heal.stop(); return r.calls.unregistered === true })
 
-  await test('waking the PC (and unlocking) triggers a check that rebuilds a dead bar', async () => {
+  await test('checks run early after launch (the firstChecks schedule)', async () => {
+    let n = 0
+    const w = fakeWindow(); const js = w.webContents.executeJavaScript; w.webContents.executeJavaScript = () => { n++; return js() }
+    const r = rig({ windows: [[1, w]], deps: { firstChecks: [5, 15, 25], everyMs: 100000 } })
+    r.heal.start(); await wait(80); r.heal.stop()
+    return n === 3 && r.calls.health.join() === 'true'
+  })
+
+  await test('waking the PC (and unlocking) triggers checks that rebuild a dead bar', async () => {
     const r = rig({ windows: [[1, fakeWindow({ page: 'dead' })]] }); r.heal.start()
     r.handlers['power:resume'].forEach((f) => f())
     await wait(120); r.heal.stop()
