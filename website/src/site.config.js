@@ -3,14 +3,14 @@ export const SITE = {
   name: 'PrismTB',
   author: 'DeghneG',
   repo: 'https://github.com/DeghneG/PrismTB',
-  version: '0.2.0',
+  version: '0.1.1',
 
   // true once this version is published as a GitHub Release with the two files below attached.
   // While false, the Download buttons point at the repository instead of a release that does not exist yet.
   releasePublished: true,
 
-  installer: { file: 'PrismTB-Setup-0.2.0.exe', size: '120 MB' },
-  portable: { file: 'PrismTB-0.2.0-portable.exe', size: '108 MB' },
+  installer: { file: 'PrismTB-Setup-0.1.1.exe', size: '120 MB' },
+  portable: { file: 'PrismTB-0.1.1-portable.exe', size: '108 MB' },
 }
 
 export const releaseUrl = (file) =>
