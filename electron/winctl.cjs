@@ -89,4 +89,5 @@ function pressWinKey(vk) {
   keybd_event(VK_LWIN, 0, KEYUP, 0)
 }
 
-module.exports = { closeWindow, focusWindow, pressWinKey, codeToVk, validCombo, sendCombo }
+const foregroundWindow = () => Number(GetForegroundWindow()) || 0
+module.exports = { foregroundWindow, closeWindow, focusWindow, pressWinKey, codeToVk, validCombo, sendCombo }

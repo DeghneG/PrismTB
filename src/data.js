@@ -49,7 +49,16 @@ export function buildDock(windows, activeId, pins) {
       return { ...base, pinned: true, windows: ws, running: ws.length > 0, active: ws.some((w) => w.id === activeId) }
     }
     const exe = (pin.exe || '').toLowerCase()
-    const ws = take((w) => !!exe && (w.exe || '').toLowerCase() === exe)
+    // A program can run from another folder than the one pinned (Discord and Slack keep each version in its own
+    // folder, and their shortcut points at an updater): match the exact path, then the file name, then the app's name.
+    const file = exeName(exe), label = (pin.label || '').trim().toLowerCase()
+    const generic = !file || /^(update|setup|launcher|squirrel).exe$/.test(file)
+    const ws = take((w) => {
+      const we = (w.exe || '').toLowerCase()
+      if (exe && we === exe) return true
+      if (!generic && exeName(we) === file) return true
+      return !!label && (w.name || '').trim().toLowerCase() === label
+    })
     return {
       id: pin.id, label: pin.label, exe: pin.exe, lnk: pin.lnk, pinned: true, custom: true,
       iconPath: pin.exe || pin.lnk, letter: (pin.label || '?')[0].toUpperCase(),

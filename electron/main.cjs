@@ -14,7 +14,7 @@ const tray = require('./tray.cjs')
 const { initUpdater } = require('./updater.cjs')
 const { extractIcon } = require('./icons.cjs')
 const { fullscreenWindows, HELPER_TITLES } = require('./fullscreen.cjs')
-const { closeWindow, focusWindow, pressWinKey, sendCombo } = require('./winctl.cjs')
+const { foregroundWindow, closeWindow, focusWindow, pressWinKey, sendCombo } = require('./winctl.cjs')
 
 // The GPU runs in its own process, so a graphics reset (common right after login) can't stall the whole app.
 // If the bar still won't draw, PrismTB relaunches itself once with --prismtb-software: drawing without the GPU.
@@ -75,6 +75,17 @@ let notifyPlaying = () => {} // tells the bar which game is being played (set on
 let liveWindowIds = new Set() // windows from the latest sample: only these may be focused or closed from the bar
 const knownExes = new Set() // only exes seen in the live window list may have their icon read
 let getWindows
+// While a full-screen game is in front, the bar must never catch the mouse or take focus: a scroll or a click that
+// lands on it would pull the game out of full screen. It stays drawn, but everything passes through to the game.
+let gameInFront = false
+function setGameInFront(on) {
+  if (on === gameInFront) return
+  gameInFront = on
+  for (const w of barWindows.values()) {
+    if (w.isDestroyed()) continue
+    try { w.setFocusable(!on); if (on) w.setIgnoreMouseEvents(true) } catch { /* window going away */ }
+  }
+}
 async function sampleWindows() {
   try {
     getWindows ??= await import('get-windows')
@@ -567,7 +578,7 @@ function applyLogin() {
 app.whenReady().then(() => {
   settings = loadSettings()
 
-  ipcMain.on('set-ignore-mouse', (e, ignore) => BrowserWindow.fromWebContents(e.sender)?.setIgnoreMouseEvents(ignore, { forward: true }))
+  ipcMain.on('set-ignore-mouse', (e, ignore) => { if (!gameInFront) BrowserWindow.fromWebContents(e.sender)?.setIgnoreMouseEvents(ignore, { forward: true }) })
   ipcMain.handle('settings:get', () => settings)
   ipcMain.handle('settings:set', (_e, patch) => { settings = { ...settings, ...patch }; saveSettings(settings); if ('bars' in patch) syncBars(); else if ('reserveSpace' in patch || 'uiScale' in patch) { applyReserve(); schedulePin() } if ('hideTaskbar' in patch) applyTaskbar(); if ('startAtLogin' in patch) applyLogin(); if ('micKey' in patch || 'sceneKey' in patch) registerMicKeyFn(); return settings })
   let thumbCache = { at: 0, map: {} }

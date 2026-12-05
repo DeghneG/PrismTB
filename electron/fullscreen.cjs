@@ -86,6 +86,7 @@ function fullscreenWindows(excludePids = []) {
       if (HELPER_TITLES.test(windowTitle)) return true
       const exe = exePath(pid[0])
       if (!exe) return true
+      if (/[\/]explorer.exe$/i.test(exe)) return true // shell panels, not File Explorer: real folder windows come from the normal finder
       // Label: the program's file name, unless that is a code-style identifier ("LeagueClientUx") and the window's
       // own title is short and readable ("League of Legends").
       const base = path.basename(exe, path.extname(exe))
