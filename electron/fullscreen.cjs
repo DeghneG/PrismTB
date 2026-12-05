@@ -86,7 +86,7 @@ function fullscreenWindows(excludePids = []) {
       if (HELPER_TITLES.test(windowTitle)) return true
       const exe = exePath(pid[0])
       if (!exe) return true
-      if (/[\/]explorer.exe$/i.test(exe)) return true // shell panels, not File Explorer: real folder windows come from the normal finder
+      if (/[\\/]explorer\.exe$/i.test(exe)) return true // shell panels, not File Explorer: real folder windows come from the normal finder
       // Label: the program's file name, unless that is a code-style identifier ("LeagueClientUx") and the window's
       // own title is short and readable ("League of Legends").
       const base = path.basename(exe, path.extname(exe))
@@ -100,4 +100,9 @@ function fullscreenWindows(excludePids = []) {
   return found
 }
 
-module.exports = { fullscreenWindows, HELPER_TITLES }
+// explorer.exe also owns invisible shell windows titled "Windows Explorer"; only these classes are real folder windows.
+function isFolderWindow(hwnd) {
+  try { const cls = new Uint16Array(256); const n = GetClassNameW(Number(hwnd), cls, 256); return /^(CabinetWClass|ExploreWClass)$/.test(text(cls, n)) } catch { return false }
+}
+
+module.exports = { isFolderWindow, fullscreenWindows, HELPER_TITLES }

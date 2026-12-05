@@ -13,7 +13,7 @@ const taskbar = require('./taskbar.cjs')
 const tray = require('./tray.cjs')
 const { initUpdater } = require('./updater.cjs')
 const { extractIcon } = require('./icons.cjs')
-const { fullscreenWindows, HELPER_TITLES } = require('./fullscreen.cjs')
+const { fullscreenWindows, isFolderWindow, HELPER_TITLES } = require('./fullscreen.cjs')
 const { foregroundWindow, closeWindow, focusWindow, pressWinKey, sendCombo } = require('./winctl.cjs')
 
 // The GPU runs in its own process, so a graphics reset (common right after login) can't stall the whole app.
@@ -93,7 +93,7 @@ async function sampleWindows() {
     const ownPid = process.pid
 list.forEach((w) => w.owner?.path && knownExes.add(w.owner.path))
     const windows = list
-      .filter((w) => w.owner?.path && w.owner.processId !== ownPid && !HELPER_TITLES.test(w.title || ''))
+      .filter((w) => w.owner?.path && w.owner.processId !== ownPid && !HELPER_TITLES.test(w.title || '') && (!/[\\/]explorer\.exe$/i.test(w.owner.path) || isFolderWindow(w.id)))
       .map((w) => ({ id: w.id, title: w.title, name: w.owner.name, exe: w.owner.path }))
     // Full-screen games (League of Legends and similar) have no title bar, so the finder above skips them.
     for (const w of fullscreenWindows([ownPid])) {
