@@ -55,7 +55,7 @@ function exePath(pid) {
   } finally { CloseHandle(h) }
 }
 
-// Returns [{ id, title, name, exe }] for visible windows that cover a whole monitor, excluding the given pids.
+// Returns [{ id, title, name, exe, fullscreen }] (fullscreen: covers a whole monitor) for visible windows that cover a whole monitor, excluding the given pids.
 function fullscreenWindows(excludePids = []) {
   const monitors = monitorRects()
   const skip = new Set(excludePids)
@@ -91,7 +91,7 @@ function fullscreenWindows(excludePids = []) {
       const base = path.basename(exe, path.extname(exe))
       const t = windowTitle.trim()
       const name = !/\s/.test(base) && t && t.length <= 30 ? t : base
-      found.push({ id: Number(hwnd), title: windowTitle, name, exe })
+      found.push({ id: Number(hwnd), title: windowTitle, name, exe, fullscreen: covers })
     } catch {}
     return true
   }, koffi.pointer(WNDENUMPROC))

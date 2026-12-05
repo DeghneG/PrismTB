@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { usePanelIn } from '../motion.js'
-import { Search, Calc, Globe } from './Icons.jsx'
+import { Search, Calc, Globe, TimerIcon, Swap } from './Icons.jsx'
+import { parseTimer, convertUnits, parseCurrency, convertCurrency, fmtDuration } from '../quick.js'
 
 const DEMO_APPS = ['Calculator', 'Chrome', 'Notepad', 'Paint', 'Spotify', 'Visual Studio Code', 'Word', 'Excel'].map((n) => ({ name: n, path: 'demo:' + n }))
 const PREFERRED = ['chrome', 'edge', 'firefox', 'visual studio code', 'code', 'spotify', 'word', 'excel', 'powerpoint', 'notepad', 'calculator', 'paint', 'photos', 'settings', 'terminal', 'figma', 'discord', 'steam']
@@ -64,12 +65,31 @@ export default function Launcher({ mode, onClose, onPin, embedded = false, initi
   useEffect(() => { input.current?.focus() }, [mode])
   useEffect(() => window.prism?.onBlur(onClose), [onClose])
 
+  // Currency needs the day's exchange rates: asked for the first time someone types a conversion, then remembered.
+  const cur = useMemo(() => parseCurrency(q), [q])
+  const [rates, setRates] = useState(undefined) // undefined: not asked yet, 'loading', null: unreachable, or { rates, stale }
+  useEffect(() => {
+    if (!cur || rates !== undefined || !window.prism?.getRates) return
+    setRates('loading')
+    window.prism.getRates().then((r) => setRates(r || null)).catch(() => setRates(null))
+  }, [cur, rates])
+
   const query = q.trim().toLowerCase()
   const results = useMemo(() => {
     if (!query) return []
     const out = []
     const m = tryMath(q)
     if (m !== null) out.push({ kind: 'calc', label: `${q.trim()} = ${m}`, value: m })
+    const tm = parseTimer(q)
+    if (tm) out.push({ kind: 'timer', label: 'Timer: ' + fmtDuration(tm.ms) + (tm.name ? ' · ' + tm.name : ''), ms: tm.ms, name: tm.name })
+    const un = convertUnits(q)
+    if (un) out.push({ kind: 'unit', label: un.text, value: un.value })
+    if (cur) {
+      const done = rates && rates !== 'loading' ? convertCurrency(cur, rates.rates) : null
+      if (done) out.push({ kind: 'currency', label: done.text + (rates.stale ? ' (old rates)' : ''), value: done.value })
+      else if (rates === 'loading') out.push({ kind: 'note', label: 'Getting today\'s exchange rates…' })
+      else if (rates === null && window.prism) out.push({ kind: 'note', label: 'Can\'t reach the exchange rates right now. Are you online?' })
+    }
     apps
       .map((a) => ({ a, s: score(a.name, query) }))
       .filter((x) => x.s > 0)
@@ -78,7 +98,7 @@ export default function Launcher({ mode, onClose, onPin, embedded = false, initi
       .forEach((x) => out.push({ kind: 'app', app: x.a, label: x.a.name }))
     out.push({ kind: 'web', label: `Search the web for “${q.trim()}”` })
     return out
-  }, [apps, q, query])
+  }, [apps, q, query, cur, rates])
 
   const pinned = useMemo(() => {
     const picked = []
@@ -105,7 +125,9 @@ export default function Launcher({ mode, onClose, onPin, embedded = false, initi
   const run = (r) => {
     if (r.kind === 'app') window.prism?.openApp(r.app.path)
     else if (r.kind === 'web') window.prism?.webSearch(q)
-    else if (r.kind === 'calc') { navigator.clipboard?.writeText(r.value).catch(() => {}); return }
+    else if (r.kind === 'timer') window.prism?.startTimer(r.ms, r.name)
+    else if (r.kind === 'calc' || r.kind === 'unit' || r.kind === 'currency') { navigator.clipboard?.writeText(r.value).catch(() => {}); return }
+    else if (r.kind === 'note') return
     onClose()
   }
 
@@ -136,9 +158,9 @@ export default function Launcher({ mode, onClose, onPin, embedded = false, initi
         <ul className="results" role="listbox">
           {results.map((r, i) => (
             <li key={r.kind === 'app' ? r.app.path : r.kind} role="option" aria-selected={i === sel} className={i === sel ? 'sel' : ''} onMouseEnter={() => setSel(i)} onClick={() => run(r)} onContextMenu={r.kind === 'app' ? (e) => openCtx(e, r.app) : undefined}>
-              {r.kind === 'app' ? <AppIcon app={r.app} /> : <span className="ico ph">{r.kind === 'calc' ? <Calc /> : <Globe />}</span>}
+              {r.kind === 'app' ? <AppIcon app={r.app} /> : <span className="ico ph">{r.kind === 'calc' ? <Calc /> : r.kind === 'timer' ? <TimerIcon /> : r.kind === 'unit' || r.kind === 'currency' ? <Swap /> : <Globe />}</span>}
               <span className="rl">{r.label}</span>
-              <small>{r.kind === 'app' ? 'App' : r.kind === 'calc' ? 'Enter copies' : 'Web'}</small>
+              <small>{r.kind === 'app' ? 'App' : r.kind === 'timer' ? 'Enter starts' : r.kind === 'calc' || r.kind === 'unit' || r.kind === 'currency' ? 'Enter copies' : r.kind === 'note' ? '' : 'Web'}</small>
             </li>
           ))}
         </ul>
@@ -164,7 +186,7 @@ export default function Launcher({ mode, onClose, onPin, embedded = false, initi
               </div>
             </>
           )}
-          {mode === 'search' && <div className="hint">Type an app name, a sum like <b>12*(3+4)</b>, or anything to search the web.</div>}
+          {mode === 'search' && <div className="hint">Type an app name, a sum like <b>12*(3+4)</b>, <b>timer 5m</b>, <b>10 km in miles</b>, <b>5 usd to eur</b>, or anything to search the web.</div>}
         </>
       )}
 

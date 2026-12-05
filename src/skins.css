@@ -115,3 +115,15 @@
 [data-skin="camo"][data-style="bar"] .strip::after, [data-skin="camo"][data-style="islands"] .island::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: repeating-linear-gradient(90deg, rgba(243,235,203,.5) 0 4px, transparent 4px 7px) 0 4px / 100% 1px no-repeat, repeating-linear-gradient(90deg, rgba(243,235,203,.32) 0 4px, transparent 4px 7px) 0 calc(100% - 4px) / 100% 1px no-repeat; }
 [data-skin="christmas"][data-style="bar"] .strip::after, [data-skin="christmas"][data-style="islands"] .island::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: repeating-linear-gradient(135deg, #d62839 0 7px, #ffffff 7px 14px); border-bottom-left-radius: inherit; border-bottom-right-radius: inherit; pointer-events: none; }
 [data-skin="retro-8bit"][data-style="bar"] .strip::after, [data-skin="retro-8bit"][data-style="islands"] .island::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: repeating-linear-gradient(90deg, #89ff82 0 8px, #31eb1a 8px 16px); pointer-events: none; }
+
+/* ---------- Esports (the Gaming scene's look; not in the skin picker). --neon is the Gaming accent, green unless changed ---------- */
+[data-skin="esports"] { --neon: #39ff88; --fg: #eafff4; --dim: rgba(234,255,244,.7); --hair: color-mix(in srgb, var(--neon) 28%, transparent); --accent: var(--neon); --accent-ink: var(--neon); --glass: linear-gradient(180deg, rgba(10,14,22,.97), rgba(4,6,12,.98)); }
+[data-skin="esports"] .island { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--neon) 45%, transparent), 0 0 22px -6px color-mix(in srgb, var(--neon) 55%, transparent), 0 10px 24px -10px rgba(0,0,0,.9); }
+[data-skin="esports"] .panel { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--neon) 40%, transparent), 0 0 26px -8px color-mix(in srgb, var(--neon) 50%, transparent), 0 14px 30px -10px rgba(0,0,0,.9); }
+[data-skin="esports"] .tb-btn:not(.sys) { background: linear-gradient(160deg,#1c2433,#0a0e17); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--neon) 25%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--neon) 18%, transparent), 0 5px 12px -4px rgba(0,0,0,.9); }
+[data-skin="esports"] .tb-btn:not(.sys).active { background: linear-gradient(160deg, color-mix(in srgb, var(--neon) 22%, #0a0e17), #0a1014); box-shadow: inset 0 0 0 1px var(--neon), 0 0 18px -2px color-mix(in srgb, var(--neon) 80%, transparent), 0 6px 14px -5px rgba(0,0,0,.9); }
+[data-skin="esports"] .tb-btn { color: #eafff4; }
+[data-skin="esports"] .pill { background: color-mix(in srgb, var(--neon) 60%, transparent); }
+[data-skin="esports"] .slot.active .pill { background: var(--neon); box-shadow: 0 0 10px color-mix(in srgb, var(--neon) 90%, transparent); }
+[data-skin="esports"] .tip { background: rgba(6,9,16,.97); color: #eafff4; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--neon) 40%, transparent), 0 14px 30px -8px rgba(0,0,0,.9); }
+[data-skin="esports"] .chip.stat b, [data-skin="esports"] .chip.session b { text-shadow: 0 0 8px color-mix(in srgb, var(--neon) 55%, transparent); }

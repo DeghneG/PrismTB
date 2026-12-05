@@ -59,7 +59,7 @@ function Ring({ value, label }) {
   )
 }
 
-export default function LeftIsland({ stats, np, weather, hasCity, onSetup, show }) {
+export default function LeftIsland({ stats, np, weather, hasCity, onSetup, show, gaming = null }) {
   const parts = [show.showWeather, show.showSystem, show.showMusic]
   if (!parts.some(Boolean)) return null
   const playing = np?.status === 'Playing'
@@ -86,6 +86,13 @@ export default function LeftIsland({ stats, np, weather, hasCity, onSetup, show 
         <Ring value={stats.ram} label="RAM" />
         <span><small>CPU {stats.cpu}%</small><small>RAM {stats.ram}%</small></span>
       </button>
+      )}
+      {gaming && (
+        <>
+          <span className="sep tight" />
+          <button className="chip stat" aria-label={'GPU ' + (gaming.gpu ?? 'unknown')}><span><small>GPU</small><b>{gaming.gpu == null ? '--' : gaming.gpu + '%'}</b></span></button>
+          <button className={'chip stat ping' + (gaming.ping == null ? '' : gaming.ping > 120 ? ' bad' : gaming.ping > 60 ? ' meh' : ' good')} aria-label={'Net ' + (gaming.ping ?? 'unknown')} title="Round-trip time to the internet (Cloudflare), not the game server"><span><small>NET</small><b>{gaming.ping == null ? '--' : gaming.ping + ' ms'}</b></span></button>
+        </>
       )}
       {(show.showWeather || show.showSystem) && show.showMusic && <span className="sep tight" />}
       {show.showMusic && (

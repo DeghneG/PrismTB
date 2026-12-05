@@ -2,23 +2,35 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { SYS, APPS, buildDock, defaultPins, customPinId, exeName } from './data.js'
 import { useIntro, useEscape } from './motion.js'
 import { applyLook } from './theme.js'
-import { useLive, useSettings, useWeather, useTray } from './hooks.js'
+import { useLive, useSettings, useWeather, useTray, useTimers, useScene, useGameStats, useGameSession, useClip } from './hooks.js'
+import { sceneLook, DEFAULT_WORK_PICKS, SCENES } from './scenes.js'
+import { ScenePanel, WorkPicker, WorkPanel, GamesPanel } from './components/Scenes.jsx'
+import PetLayer from './components/PetLayer.jsx'
+import PetPanel from './components/PetPanel.jsx'
+import { findPet, petNameOf, DEFAULT_PET } from './pets/data.js'
 import Dock from './components/Dock.jsx'
 import LeftIsland from './components/LeftIsland.jsx'
 import RightIsland from './components/RightIsland.jsx'
 import SettingsPanel from './components/SettingsPanel.jsx'
 import Launcher from './components/Launcher.jsx'
 import { QuickPanel, CalendarPanel } from './components/TrayPanels.jsx'
+import { comboText } from './components/SettingsPanel.jsx'
 
 // Embedded mode (the website): settings are owned by the host page, and demo data stands in for the live system.
 //   settings / onSettings: controlled look. demo: { stats, np, weather }.
 //   scoped: this bar owns its look (variables on its own wrapper) so several bars can sit on one page.
 //   intro: play the rise-in animation. forcePanel / forceHover / forceMenu: hold a panel, a hover preview or a
 //   right-click menu open (demos). demoHover: { id, delay, duration } shows a hover preview by itself once.
-export default function App({ embedded = false, settings: extSettings, onSettings, demo, scoped = false, intro = true, forcePanel, forceHover, forceMenu, forceQuery, demoHover } = {}) {
+//   showcase: { scene, pet, petName, opening, paused, gaming, session, micMuted }: lets the website film show a scene, a pet, the muted
+//   microphone and the Gaming readings without any of the real system behind them.
+export default function App({ embedded = false, settings: extSettings, onSettings, demo, scoped = false, intro = true, forcePanel, forceHover, forceMenu, forceQuery, demoHover, showcase } = {}) {
   const rootRef = useRef(null)
   const [ownSettings, ownUpdate] = useSettings()
-  const settings = extSettings ?? ownSettings
+  const base = extSettings ?? ownSettings
+  const sceneOn = !embedded && !!window.prism // scenes belong to the real bar, not the website demo
+  const [ownScene, setScene] = useScene(sceneOn)
+  const scene = showcase && showcase.scene ? showcase.scene : ownScene
+  const settings = useMemo(() => ({ ...base, ...sceneLook(scene, base) }), [base, scene]) // what the bar shows: your setup with the scene laid over it
   const update = extSettings ? onSettings : ownUpdate
   const live = useLive()
   const wins = live.wins
@@ -27,22 +39,35 @@ export default function App({ embedded = false, settings: extSettings, onSetting
   const liveWeather = useWeather(settings.showWeather ? settings.city : '', settings.cityLat, settings.cityLon)
   const weather = demo?.weather ?? liveWeather
   const [demoActive, setDemoActive] = useState(null) // embedded: clicking an app lights it up
-  const [panel, setPanel] = useState(forcePanel ?? null) // 'settings' | 'start' | 'search' | 'quick' | 'calendar' | null
+  const [panel, setPanel] = useState(forcePanel ?? null) // 'settings' | 'start' | 'search' | 'quick' | 'calendar' | 'scenes' | 'workpick' | 'work' | 'games' | 'pets' | null
   useEffect(() => { if (forcePanel !== undefined) setPanel(forcePanel) }, [forcePanel])
   const closePanel = useCallback(() => setPanel(null), [])
   useIntro(intro)
   useEscape(closePanel)
   const toggle = (name) => setPanel((p) => (p === name ? null : name))
-  const { tray, setVolume, setMute } = useTray(panel)
+  const { tray: realTray, setVolume, setMute, setMicMute } = useTray(panel)
+  const tray = showcase && 'micMuted' in showcase ? { ...realTray, audio: { ...realTray.audio, micMuted: !!showcase.micMuted } } : realTray
+  const clock = useTimers()
+  const gameStats = useGameStats(scene === 'gaming')
+  const clip = useClip(scene === 'work')
+  const session = useGameSession(scene === 'gaming')
+  // Entering Work asks what you want in front of you; leaving a scene closes that scene's panels.
+  useEffect(() => {
+    setPanel((p) => (scene === 'work' ? 'workpick' : p === 'work' || p === 'workpick' || p === 'games' ? null : p))
+  }, [scene])
+  const pickScene = (id) => { setScene(id); if (id === scene) setPanel(id === 'work' ? 'workpick' : null); else say(SCENES.find((s) => s.id === id).name + ' scene') }
 
   // Click outside (window loses focus) closes any open panel.
   useEffect(() => (panel ? window.prism?.onBlur(closePanel) : undefined), [panel, closePanel])
   useEffect(() => (embedded ? undefined : window.prism?.onOpenSettings(() => setPanel('settings'))), [embedded])
+  useEffect(() => (embedded ? undefined : window.prism?.onToast?.((t) => say(t))), [embedded]) // messages from the main process ("Added ... to your games")
 
   useLayoutEffect(() => {
     applyLook(settings, { zoom: !embedded, target: scoped ? rootRef.current : undefined })
     if (!window.prism && !embedded) document.body.classList.add('web')
   }, [settings.theme, settings.accent, settings.style, settings.opacity, settings.blur, settings.uiScale, settings.reduceMotion, settings.skin])
+  const petId = base.pet === 'off' ? null : findPet(base.pet) ? base.pet : DEFAULT_PET // the prism is the default pet
+  const workPicks = { ...DEFAULT_WORK_PICKS, ...(base.workPicks || {}) }
 
   // Click-through: only capture the mouse while over an interactive surface.
   useEffect(() => {
@@ -134,13 +159,20 @@ export default function App({ embedded = false, settings: extSettings, onSetting
   const content = (
     <>
       <div className="strip" />
-      <LeftIsland stats={stats} np={np} weather={weather} hasCity={!!settings.city} onSetup={() => setPanel('settings')} show={settings} />
+      {sceneOn && petId && <PetLayer petId={petId} name={petNameOf(base.petNames, petId)} still={!!settings.reduceMotion} />}
+      {embedded && showcase && showcase.pet && <PetLayer key={showcase.pet} petId={showcase.pet} name={showcase.petName || ''} opening={showcase.opening} paused={!!showcase.paused} still={!!settings.reduceMotion} />}
+      <LeftIsland stats={stats} np={np} weather={weather} hasCity={!!settings.city} onSetup={() => setPanel('settings')} show={settings} gaming={scene === 'gaming' ? (showcase && showcase.gaming) || gameStats : null} />
       <Dock sys={SYS} dock={dock} onApp={onApp} onSys={onSys} onPin={onPin} onUnpin={onUnpin} onMove={onMove} hoverId={forceHover ?? autoHover} menuId={forceMenu ?? null} discord={embedded ? null : { keys: settings.discordKeys, onSetup: () => setPanel('settings') }} />
-      <RightIsland tray={tray} panel={panel} onPanel={toggle} onSettings={() => toggle('settings')} />
-      {panel === 'settings' && <SettingsPanel embedded={embedded} settings={settings} update={update} onClose={closePanel} pins={pins} onPinApp={onPinApp} onUnpin={onUnpin} onMove={onMove} onResetDock={() => { update({ pins: null }); say('Dock reset to defaults') }} />}
+      <RightIsland tray={tray} panel={panel} onPanel={toggle} onSettings={() => toggle('settings')} timers={clock.timers} timerDone={clock.done} onCancelTimer={clock.cancel} onDismissTimer={clock.dismiss} onMic={() => setMicMute(!tray.audio.micMuted)} micHint={comboText(settings.micKey)} scene={sceneOn || showcase ? scene : null} session={(showcase && showcase.session) || session} onPets={() => toggle('pets')} />
+      {panel === 'settings' && <SettingsPanel embedded={embedded} scene={scene} settings={base} update={update} onClose={closePanel} pins={pins} onPinApp={onPinApp} onUnpin={onUnpin} onMove={onMove} onResetDock={() => { update({ pins: null }); say('Dock reset to defaults') }} />}
+      {panel === 'scenes' && <ScenePanel scene={scene} onPick={(id) => { pickScene(id); if (id === scene || id !== 'work') setPanel(null) }} keyText={comboText(base.sceneKey)} />}
+      {panel === 'pets' && <PetPanel pet={base.pet === 'off' ? 'off' : petId || DEFAULT_PET} names={base.petNames || {}} onPick={(id) => update({ pet: id })} onName={(id, n) => update({ petNames: { ...(base.petNames || {}), [id]: n } })} />}
+      {panel === 'workpick' && <WorkPicker picks={workPicks} onStart={(p) => { update({ workPicks: p }); setPanel('work') }} />}
+      {panel === 'work' && <WorkPanel picks={workPicks} notes={base.workNotes || ''} onNotes={(t) => update({ workNotes: t })} windows={wins.windows} activeId={wins.activeId} clip={clip} onSay={say} />}
+      {panel === 'games' && <GamesPanel onClose={closePanel} />}
       {panel === 'quick' && <QuickPanel tray={tray} setVolume={setVolume} setMute={setMute} />}
       {panel === 'calendar' && <CalendarPanel />}
-      {(panel === 'start' || panel === 'search') && <Launcher key={panel} embedded={embedded} mode={panel} onClose={closePanel} onPin={onPinApp} initialQuery={forceQuery || ''} />}
+      {(panel === 'start' || panel === 'search') && <Launcher key={panel + (forceQuery || '')} embedded={embedded} mode={panel} onClose={closePanel} onPin={onPinApp} initialQuery={forceQuery || ''} />}
       {toast && <div className="toast panel" role="status">{toast}</div>}
     </>
   )

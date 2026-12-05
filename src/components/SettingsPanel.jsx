@@ -4,6 +4,9 @@ import { Close } from './Icons.jsx'
 import { ACCENTS } from '../data.js'
 import { SKINS } from '../theme.js'
 import DockEditor from './DockEditor.jsx'
+import ColorWheel from './ColorWheel.jsx'
+
+const NEON = ['#39ff88', '#00e5ff', '#ff2bd6', '#ffe600', '#ff3b3b', '#9d6bff'] // Gaming scene swatches
 
 function Choice({ label, value, options, onChange }) {
   return (
@@ -44,6 +47,23 @@ function ShortcutField({ label, value, onChange }) {
       </button>
     </div>
   )
+}
+
+// Says so when another program already owns the shortcut (the key then does nothing here).
+function MicKeyStatus({ micKey }) {
+  const [st, setSt] = useState(null)
+  useEffect(() => { let dead = false; const t = setTimeout(() => window.prism?.micKeyStatus?.().then((r) => !dead && setSt(r)), 250); return () => { dead = true; clearTimeout(t) } }, [micKey])
+  if (st && st.key && !st.ok) return <small className="hint-line warn">Another program already uses this shortcut. Pick different keys.</small>
+  if (st && !st.key) return <small className="hint-line warn">Use Ctrl or Alt with a key, so it doesn't steal a plain key.</small>
+  return <small className="hint-line">Mutes your microphone for every program, and works inside games. The mic button on the bar turns red while muted.</small>
+}
+
+function SceneKeyStatus({ sceneKey }) {
+  const [st, setSt] = useState(null)
+  useEffect(() => { let dead = false; const t = setTimeout(() => window.prism?.sceneKeyStatus?.().then((r) => !dead && setSt(r)), 250); return () => { dead = true; clearTimeout(t) } }, [sceneKey])
+  if (st && st.key && !st.ok) return <small className="hint-line warn">Another program already uses this shortcut. Pick different keys.</small>
+  if (st && !st.key) return <small className="hint-line warn">Use Ctrl or Alt with a key, so it doesn't steal a plain key.</small>
+  return <small className="hint-line">Switches to the next scene: Default, Gaming, Work. The bar always starts on Default.</small>
 }
 
 function Slider({ label, value, min, max, unit, onChange }) {
@@ -161,7 +181,12 @@ function UpdateRow() {
   )
 }
 
-export default function SettingsPanel({ settings, update, onClose, onResetDock, pins = [], onPinApp, onUnpin, onMove, embedded = false }) {
+export default function SettingsPanel({ settings, update, onClose, onResetDock, pins = [], onPinApp, onUnpin, onMove, embedded = false, scene = 'default' }) {
+  const gaming = scene === 'gaming'
+  const accentKey = gaming ? 'gamingAccent' : 'accent' // in the Gaming scene the swatches colour the neon look
+  const accent = (gaming ? settings.gamingAccent || '#39ff88' : settings.accent) || ''
+  const swatches = gaming ? NEON : ACCENTS
+  const [wheel, setWheel] = useState(false)
   const root = useRef(null)
   usePanelIn(root)
   return (
@@ -193,16 +218,19 @@ export default function SettingsPanel({ settings, update, onClose, onResetDock, 
         onChange={(t) => update({ theme: t })}
       />
       <div className="row">
-        <span>Accent</span>
+        <span>{gaming ? 'Gaming accent' : 'Accent'}</span>
         <div className="swatches">
-          {ACCENTS.map((c) => (
+          {swatches.map((c) => (
             <button
-              key={c} aria-label={`Accent ${c}`} className={settings.accent === c ? 'on' : ''}
-              style={{ background: c }} onClick={() => update({ accent: c })}
+              key={c} aria-label={`Accent ${c}`} className={accent.toLowerCase() === c ? 'on' : ''}
+              style={{ background: c }} onClick={() => update({ [accentKey]: c })}
             />
           ))}
+          <button type="button" className={'wheel-btn' + (wheel ? ' on' : '') + (swatches.includes(accent.toLowerCase()) ? '' : ' chosen')} aria-label="Pick any colour" aria-expanded={wheel} title="Color wheel" onClick={() => setWheel((w) => !w)} />
         </div>
       </div>
+      {wheel && <ColorWheel value={accent || '#7cc4ff'} onChange={(hex) => update({ [accentKey]: hex })} label={gaming ? 'Gaming accent colour' : 'Accent colour'} />}
+      {gaming && <small className="hint-line">This colours the Gaming scene's neon look. Your Default accent is unchanged.</small>}
       <Choice
         label="Style" value={settings.style}
         options={[['islands', 'Islands'], ['bar', 'Bar'], ['clear', 'Clear']]}
@@ -233,6 +261,14 @@ export default function SettingsPanel({ settings, update, onClose, onResetDock, 
 
       <div className="group-title">Updates</div>
       <UpdateRow />
+
+      <div className="group-title">Microphone</div>
+      <ShortcutField label="Microphone mute shortcut" value={settings.micKey} onChange={(c) => update({ micKey: c })} />
+      <MicKeyStatus micKey={settings.micKey} />
+
+      <div className="group-title">Scenes</div>
+      <ShortcutField label="Scene switch shortcut" value={settings.sceneKey} onChange={(c) => update({ sceneKey: c })} />
+      <SceneKeyStatus sceneKey={settings.sceneKey} />
 
       <div className="group-title">Discord</div>
       <ShortcutField label="Mute shortcut" value={settings.discordKeys?.mute} onChange={(c) => update({ discordKeys: { ...(settings.discordKeys || {}), mute: c } })} />

@@ -1,7 +1,14 @@
-const { app, BrowserWindow, screen, ipcMain, shell, desktopCapturer, nativeImage, powerMonitor, globalShortcut } = require('electron')
+const { app, BrowserWindow, screen, ipcMain, shell, desktopCapturer, nativeImage, powerMonitor, globalShortcut, Notification, dialog, clipboard } = require('electron')
 const appbar = require('./appbar.cjs')
 const { createSelfHeal } = require('./selfheal.cjs')
 const { startFailsafe } = require('./failsafe.cjs')
+const { createAudio } = require('./audio.cjs')
+const { comboToAccelerator } = require('./hotkey.cjs')
+const scenes = require('./scenes.cjs')
+const { createTimers } = require('./timers.cjs')
+const { createRates } = require('./rates.cjs')
+const { discoverGames } = require('./gamefinder.cjs')
+const { createGameStore, createTracker } = require('./gametracker.cjs')
 const taskbar = require('./taskbar.cjs')
 const tray = require('./tray.cjs')
 const { initUpdater } = require('./updater.cjs')
@@ -30,7 +37,7 @@ const { execFile, spawn } = require('child_process')
 const BAR_HEIGHT = 520
 
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json')
-const DEFAULTS = { theme: 'dark', accent: '#7cc4ff', city: '', cityLat: null, cityLon: null, reserveSpace: true, skin: 'none', bars: 'all', discordKeys: { mute: null, deafen: null }, pins: null, hideTaskbar: false, taskbarRestoreTo: null, taskbarWindowHidden: false,
+const DEFAULTS = { theme: 'dark', accent: '#7cc4ff', city: '', cityLat: null, cityLon: null, reserveSpace: true, skin: 'none', bars: 'all', discordKeys: { mute: null, deafen: null }, micKey: { ctrl: true, alt: true, shift: false, code: 'KeyM' }, sceneKey: { ctrl: true, alt: true, shift: false, code: 'KeyS' }, gamingAccent: '#39ff88', pet: 'prism', petNames: {}, workPicks: { clock: true, focus: true, notes: true, windows: true }, workNotes: '', pins: null, hideTaskbar: false, taskbarRestoreTo: null, taskbarWindowHidden: false,
   startAtLogin: false, style: 'islands', opacity: 70, blur: 40, uiScale: 1, reduceMotion: false, showWeather: true, showSystem: true, showMusic: true }
 
 function loadSettings() {
@@ -63,6 +70,8 @@ function sampleStats() {
 }
 
 // ---------- running windows ----------
+let gameTracker = null // the games shelf's play-time counter (created once the app is ready)
+let notifyPlaying = () => {} // tells the bar which game is being played (set once the bars exist)
 let liveWindowIds = new Set() // windows from the latest sample: only these may be focused or closed from the bar
 const knownExes = new Set() // only exes seen in the live window list may have their icon read
 let getWindows
@@ -76,12 +85,13 @@ list.forEach((w) => w.owner?.path && knownExes.add(w.owner.path))
       .filter((w) => w.owner?.path && w.owner.processId !== ownPid && !HELPER_TITLES.test(w.title || ''))
       .map((w) => ({ id: w.id, title: w.title, name: w.owner.name, exe: w.owner.path }))
     // Full-screen games (League of Legends and similar) have no title bar, so the finder above skips them.
-    const have = new Set(windows.map((w) => w.id))
     for (const w of fullscreenWindows([ownPid])) {
-      if (have.has(w.id)) continue
+      const seen = windows.find((x) => x.id === w.id)
+      if (seen) { seen.fullscreen = w.fullscreen; continue }
       knownExes.add(w.exe)
       windows.push(w)
     }
+    try { if (gameTracker) notifyPlaying(gameTracker.tick(windows).playing) } catch { /* the shelf is a bonus: never break the window list */ }
     liveWindowIds = new Set(windows.map((w) => Number(w.id)))
     return { windows, activeId: active?.id ?? null }
   } catch (e) {
@@ -559,7 +569,7 @@ app.whenReady().then(() => {
 
   ipcMain.on('set-ignore-mouse', (e, ignore) => BrowserWindow.fromWebContents(e.sender)?.setIgnoreMouseEvents(ignore, { forward: true }))
   ipcMain.handle('settings:get', () => settings)
-  ipcMain.handle('settings:set', (_e, patch) => { settings = { ...settings, ...patch }; saveSettings(settings); if ('bars' in patch) syncBars(); else if ('reserveSpace' in patch || 'uiScale' in patch) { applyReserve(); schedulePin() } if ('hideTaskbar' in patch) applyTaskbar(); if ('startAtLogin' in patch) applyLogin(); return settings })
+  ipcMain.handle('settings:set', (_e, patch) => { settings = { ...settings, ...patch }; saveSettings(settings); if ('bars' in patch) syncBars(); else if ('reserveSpace' in patch || 'uiScale' in patch) { applyReserve(); schedulePin() } if ('hideTaskbar' in patch) applyTaskbar(); if ('startAtLogin' in patch) applyLogin(); if ('micKey' in patch || 'sceneKey' in patch) registerMicKeyFn(); return settings })
   let thumbCache = { at: 0, map: {} }
   ipcMain.handle('thumbs', async (_e, ids) => {
     // Capturing every window is costly: reuse a recent capture when it already covers the request.
@@ -653,41 +663,136 @@ app.whenReady().then(() => {
     if (c) spawn(c[0], c[1], { detached: true, stdio: 'ignore', windowsHide: true }).unref()
   })
   // ----- system tray: volume, network, shell flyouts -----
-  // Volume goes through one helper process that stays up while you are using the sliders (about 30 s), then exits.
-  let audioHost = null, audioQueue = [], audioIdle = null
-  const stopAudioHost = () => { clearTimeout(audioIdle); try { audioHost?.stdin.end() } catch {} ; audioHost = null }
-  const startAudioHost = () => {
-    const child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', unpacked(path.join(__dirname, 'audio-host.ps1'))], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] })
-    let buf = ''
-    child.stdout.setEncoding('utf8')
-    child.stdout.on('data', (d) => {
-      buf += d
-      let i
-      while ((i = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1)
-        const next = audioQueue.shift()
-        if (next) { clearTimeout(next.t); try { next.resolve(JSON.parse(line)) } catch { next.resolve(null) } }
-      }
-    })
-    const gone = () => { if (audioHost === child) audioHost = null; audioQueue.splice(0).forEach((q) => { clearTimeout(q.t); q.resolve(null) }) }
-    child.on('exit', gone); child.on('error', gone)
-    return child
-  }
-  const runAudio = (args) => new Promise((resolve) => {
-    audioHost ??= startAudioHost()
-    const item = { resolve, t: setTimeout(() => { audioQueue = audioQueue.filter((q) => q !== item); resolve(null); stopAudioHost() }, 8000) }
-    audioQueue.push(item)
-    try { audioHost.stdin.write(args.join(' ') + '\n') } catch { audioQueue = audioQueue.filter((q) => q !== item); clearTimeout(item.t); resolve(null) }
-    clearTimeout(audioIdle); audioIdle = setTimeout(stopAudioHost, 30000)
-  })
-  app.on('before-quit', stopAudioHost)
+  // Volume, microphone and the per-app mixer go through one helper process (audio.cjs) that stays up while PrismTB runs:
+  // the microphone button has to follow changes made elsewhere (a headset button, Windows' privacy switch).
+  const audio = createAudio({ script: unpacked(path.join(__dirname, 'audio-host.ps1')) })
+  app.on('before-quit', () => audio.stop())
   ipcMain.handle('battery:present', () => new Promise((resolve) => {
     execFile('powershell.exe', ['-NoProfile', '-Command', '(Get-CimInstance Win32_Battery | Measure-Object).Count'],
       { windowsHide: true, timeout: 8000 }, (err, out) => resolve(!err && Number(out.trim()) > 0))
   }))
-  ipcMain.handle('audio:get', () => runAudio(['get']))
-  ipcMain.handle('audio:set', (_e, v) => runAudio(['set', String(Math.max(0, Math.min(100, Math.round(Number(v) || 0))))]))
-  ipcMain.handle('audio:mute', (_e, m) => runAudio(['mute', m ? '1' : '0']))
+  ipcMain.handle('audio:get', () => audio.get())
+  ipcMain.handle('audio:set', (_e, v) => audio.setVolume(v))
+  ipcMain.handle('audio:mute', (_e, m) => audio.setMute(!!m))
+  ipcMain.handle('audio:micmute', async (_e, m) => { const r = await audio.setMicMute(!!m); if (r) push('audio', r); return r })
+  ipcMain.handle('audio:apps', () => audio.apps())
+  ipcMain.handle('audio:appvol', (_e, name, v) => (typeof name === 'string' ? audio.setAppVolume(name, v) : null))
+  ipcMain.handle('audio:appmute', (_e, name, m) => (typeof name === 'string' ? audio.setAppMute(name, !!m) : null))
+  // The microphone shortcut works from anywhere, including inside a game.
+  let micKeyOk = true, micKeyActive = null
+  const toggleMic = async () => {
+    const cur = await audio.get()
+    if (!cur || !cur.micPresent) return
+    const next = await audio.setMicMute(!cur.micMuted)
+    if (next) push('audio', next)
+  }
+  const registerMicKey = () => {
+    try { if (micKeyActive) globalShortcut.unregister(micKeyActive) } catch { /* gone */ }
+    micKeyActive = null
+    const accel = comboToAccelerator(settings.micKey)
+    micKeyOk = !accel || (() => { try { return globalShortcut.register(accel, toggleMic) } catch { return false } })()
+    if (accel && micKeyOk) micKeyActive = accel
+    if (accel && !micKeyOk) timeline('microphone shortcut ' + accel + ' is taken by another program')
+  }
+  // Countdown timers ("timer 5m" in the search box) live here so a rebuilt bar keeps them.
+  const timers = createTimers({
+    onChange: (list) => push('timers', list),
+    onDone: (t) => {
+      try { new Notification({ title: 'Timer finished', body: t.label || 'Your timer is up' }).show() } catch { /* no notifications */ }
+      try { shell.beep(); setTimeout(() => shell.beep(), 450) } catch { /* no sound */ }
+      push('timer-done', t)
+    },
+  })
+  ipcMain.handle('timer:start', (_e, ms, label) => timers.start(ms, label))
+  ipcMain.handle('timer:cancel', (_e, id) => timers.cancel(id))
+  ipcMain.handle('timer:list', () => timers.list())
+  app.on('before-quit', () => timers.stop())
+  const rates = createRates({ file: path.join(app.getPath('userData'), 'rates.json') })
+  ipcMain.handle('rates:get', () => rates.get())
+  // ----- games shelf: what is installed (read from Steam, Riot and Epic's own files), recent play and hours -----
+  const gameStore = createGameStore({ file: path.join(app.getPath('userData'), 'games.json') })
+  let gamesFound = [], gamesAt = 0, gamesBusy = null
+  const steamRoot = () => new Promise((resolve) => {
+    execFile('reg', ['query', 'HKCU\\Software\\Valve\\Steam', '/v', 'SteamPath'], { windowsHide: true, timeout: 4000 }, (err, out) => {
+      const m = !err && /SteamPath\s+REG_SZ\s+(.+)/i.exec(out || '')
+      const fallback = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles].filter(Boolean).map((p) => path.join(p, 'Steam')).find((p) => fs.existsSync(p))
+      resolve(m ? path.normalize(m[1].trim()) : fallback || null)
+    })
+  })
+  const refreshGames = (force) => {
+    if (!force && Date.now() - gamesAt < 60000) return Promise.resolve()
+    gamesBusy ??= steamRoot().then((steam) => discoverGames({ steam, programData: process.env.ProgramData || 'C:\\ProgramData' }))
+      .then((list) => { gamesFound = list; gamesAt = Date.now() }).catch(() => {}).finally(() => { gamesBusy = null })
+    return gamesBusy
+  }
+  gameTracker = createTracker({ store: gameStore, games: () => gamesFound })
+  for (const ev of ['before-quit', 'will-quit']) app.on(ev, () => gameStore.flush())
+  let playingNow = null
+  notifyPlaying = (ids) => {
+    const g = ids && ids.length ? gameTracker.find(ids[0]) : null
+    const v = g ? { id: g.id, name: g.name } : null
+    if ((v && v.id) === (playingNow && playingNow.id)) return
+    playingNow = v; push('game-playing', v)
+  }
+  ipcMain.handle('game:playing', () => playingNow)
+  ipcMain.handle('games:list', async () => { await refreshGames(false); return gameTracker.shelf() })
+  ipcMain.handle('games:launch', (_e, id) => {
+    const g = typeof id === 'string' ? gameTracker.find(id) : null
+    if (!g || !g.launch) return false
+    // only the launchers' own links, or a program that is on the shelf: nothing the page sends is ever run
+    if (g.launch.type === 'url' && /^(steam:\/\/|com\.epicgames\.launcher:\/\/)/.test(g.launch.url)) { shell.openExternal(g.launch.url).catch(() => {}); return true }
+    if (g.launch.type === 'exe' && fs.existsSync(g.launch.exe)) { spawn(g.launch.exe, g.launch.args || [], { detached: true, stdio: 'ignore', cwd: path.dirname(g.launch.exe) }).unref(); return true }
+    return false
+  })
+  ipcMain.handle('games:add', async (e) => {
+    const parent = BrowserWindow.fromWebContents(e.sender)
+    const r = await dialog.showOpenDialog(parent && !parent.isDestroyed() ? parent : undefined, { title: 'Add a game', properties: ['openFile'], filters: [{ name: 'Programs', extensions: ['exe'] }] })
+    const exe = !r.canceled && r.filePaths[0]
+    const id = exe ? gameTracker.addManual(exe) : null
+    if (id) push('toast', 'Added ' + gameTracker.find(id).name + ' to your games')
+    return gameTracker.shelf()
+  })
+  ipcMain.handle('games:remove', (_e, id) => { if (typeof id === 'string') gameTracker.remove(id); return gameTracker.shelf() })
+  const coverCache = new Map()
+  ipcMain.handle('games:cover', (_e, id) => {
+    if (coverCache.has(id)) return coverCache.get(id)
+    const g = typeof id === 'string' ? gameTracker.find(id) : null
+    if (!g || !g.cover) return null
+    try { const img = nativeImage.createFromPath(g.cover); if (img.isEmpty()) return null; const url = img.resize({ height: 168 }).toDataURL(); coverCache.set(id, url); return url } catch { return null }
+  })
+  ipcMain.handle('mic:key-status', () => ({ key: comboToAccelerator(settings.micKey), ok: micKeyOk }))
+  // ---- scenes ----
+  // The scene itself lives in the bar (it always starts on Default). The main process only learns which one is on,
+  // so it reads GPU and ping while Gaming and the clipboard while Work, and nothing otherwise.
+  let sceneKeyOk = true, sceneKeyActive = null, scene = 'default'
+  const registerSceneKey = () => {
+    try { if (sceneKeyActive) globalShortcut.unregister(sceneKeyActive) } catch { /* gone */ }
+    sceneKeyActive = null
+    const accel = comboToAccelerator(settings.sceneKey)
+    sceneKeyOk = !accel || (() => { try { return globalShortcut.register(accel, () => push('scene-cycle', true)) } catch { return false } })()
+    if (accel && sceneKeyOk) sceneKeyActive = accel
+    if (accel && !sceneKeyOk) timeline('scene shortcut ' + accel + ' is taken by another program')
+  }
+  const clipHistory = scenes.createClipboardHistory()
+  let sceneTimers = []
+  const stopSceneWork = () => { sceneTimers.forEach(clearInterval); sceneTimers = []; clipHistory.clear() }
+  ipcMain.on('scene:set', (_e, id) => {
+    if (!['default', 'gaming', 'work'].includes(id) || id === scene) return
+    scene = id; stopSceneWork()
+    if (id === 'gaming') {
+      const go = async () => { const [gpu, ping] = await Promise.all([scenes.readGpu(), scenes.readPing()]); if (scene === 'gaming') push('game-stats', { gpu, ping }) }
+      go(); sceneTimers.push(setInterval(go, 4000))
+    }
+    if (id === 'work') {
+      const go = () => { try { if (clipHistory.add(clipboard.readText())) push('clip', clipHistory.list()) } catch { /* clipboard busy */ } }
+      go(); sceneTimers.push(setInterval(go, 1500))
+    }
+  })
+  ipcMain.handle('clip:list', () => clipHistory.list())
+  ipcMain.on('clip:copy', (_e, text) => { if (typeof text === 'string' && clipHistory.list().includes(text)) { try { clipboard.writeText(text) } catch { /* busy */ } } })
+  ipcMain.handle('scene:key-status', () => ({ key: comboToAccelerator(settings.sceneKey), ok: sceneKeyOk }))
+  app.on('before-quit', stopSceneWork)
+  registerMicKeyFn = () => { registerMicKey(); registerSceneKey() }
   ipcMain.handle('net:get', () => new Promise((resolve) => {
     const nets = Object.values(os.networkInterfaces()).flat().filter((n) => n && n.family === 'IPv4' && !n.internal)
     const connected = nets.length > 0
@@ -748,6 +853,7 @@ app.whenReady().then(() => {
   timeline('bars created')
   selfHeal.start()
   applyLogin()
+  registerMicKeyFn()
   // Plugging a monitor in or out, or changing resolution, rebuilds the set of bars.
   let displayTimer = null
   const displaysChanged = () => { clearTimeout(displayTimer); displayTimer = setTimeout(() => { syncBars(); schedulePin() }, 300) }
@@ -768,6 +874,8 @@ app.whenReady().then(() => {
     if (extrasStarted) return
     extrasStarted = true
     loadStoreApps() // warm the Store-app list (and its logos) in the background
+    refreshGames(true) // so the first time the Start menu opens, the games are already there
+    every(5000, async () => { const a = await audio.get(); if (a) push('audio', a) }) // keeps the microphone button true
     every(15000, async () => push('nowplaying', await sampleNowPlaying())) // each check starts PowerShell, so keep it infrequent
   }
   setTimeout(startExtras, 20000)
@@ -775,6 +883,7 @@ app.whenReady().then(() => {
   setInterval(() => { if (barsOk) fs.writeFile(heartbeatFile(), String(Date.now()), () => {}) }, 2000)
 })
 
+let registerMicKeyFn = () => {}
 let startExtras = () => {}
 let firstHealthy = true
 // Healthy bars: hide the Windows taskbar (if that's the setting). Not healthy: show it, so there's always a taskbar.

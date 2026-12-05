@@ -2,6 +2,8 @@
 const { app, BrowserWindow, nativeImage } = require('electron')
 const path = require('path'), fs = require('fs')
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+// A screenshot of an off-screen window can hang forever: the pictures are a bonus, so give each one a few seconds.
+const within = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('screenshot timed out')), ms))])
 const results = []
 app.disableHardwareAcceleration()
 
@@ -54,8 +56,7 @@ app.whenReady().then(async () => {
     if (id !== 'retro-8bit') await test(`${NAMES[id]}: app tiles use the skin's tile fill`, async () => { const bg = await cs('.tb-btn[data-app="explorer"]', 'backgroundImage'); return bg.includes('linear-gradient') })
     await test(`${NAMES[id]}: pixel icons stay hidden`, async () => (await cs('.tb-btn[data-app="browser"] svg.px', 'display')) === (id === 'retro-8bit' ? 'block' : 'none'))
     await js(`window.scrollTo(0, 0); undefined`)
-    const img = await win.webContents.capturePage({ x: 0, y: 810 - 70, width: 1440, height: 70 })
-    shots.push({ id, uri: img.toDataURL() })
+    try { const img = await within(win.webContents.capturePage({ x: 0, y: 810 - 70, width: 1440, height: 70 }), 6000); shots.push({ id, uri: img.toDataURL() }) } catch { /* no picture for this skin */ }
   }
 
   await pickSkin('Retro 8-bit')
@@ -81,10 +82,12 @@ app.whenReady().then(async () => {
   await test('an unknown skin name falls back to Default', async () => { await js(`window.prism.setSettings({ skin: 'nonsense' }); undefined`); return (await root('skin')) === null })
 
   // composite of the five bars, for a human look
+  if (shots.length === SKINS.length) try {
   const comp = new BrowserWindow({ width: 1440, height: 5 * 84, useContentSize: true, show: true, x: 0, y: 0 })
   const html = '<body style="margin:0;overflow:hidden;background:#222;font:12px Segoe UI;color:#ccc">' + shots.map((s) => `<div style="height:84px;position:relative"><div style="padding:2px 6px">${NAMES[s.id]}</div><img src="${s.uri}" style="position:absolute;left:0;top:14px;width:1440px;height:70px"></div>`).join('') + '</body>'
   await comp.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html)); await wait(800)
-  fs.writeFileSync(path.join(__dirname, '..', 'qa-out', 'skins.png'), (await comp.webContents.capturePage()).toPNG())
+  fs.writeFileSync(path.join(__dirname, '..', 'qa-out', 'skins.png'), (await within(comp.webContents.capturePage(), 6000)).toPNG())
+  } catch { /* the picture is optional */ }
 
   const fails = results.filter(([, r]) => r !== 'PASS')
   console.log(results.map(([n, r]) => (r === 'PASS' ? 'PASS' : 'FAIL') + '  ' + n + (r === 'PASS' ? '' : '  -> ' + r)).join(String.fromCharCode(10)))

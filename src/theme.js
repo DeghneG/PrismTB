@@ -6,7 +6,7 @@ const BASE = {
 }
 
 export const SKINS = [['none', 'Default'], ['mono-black', 'Mono Black'], ['mono-white', 'Mono White'], ['camo', 'Camo'], ['retro-8bit', 'Retro 8-bit'], ['christmas', 'Christmas']]
-const SKIN_IDS = SKINS.map(([id]) => id)
+const SKIN_IDS = [...SKINS.map(([id]) => id), 'esports'] // 'esports' belongs to the Gaming scene and is not in the picker
 
 export const DEFAULT_LOOK = { theme: 'dark', accent: '#7cc4ff', style: 'islands', opacity: 70, blur: 40, uiScale: 1 }
 
@@ -28,10 +28,11 @@ export function applyLook(s, opts = {}) {
   root.dataset.reduceMotion = String(!!s.reduceMotion)
   if (skin) {
     ;['--accent', '--glass'].forEach((p) => root.style.removeProperty(p)) // the skin's own CSS supplies them
+    if (skin === 'esports') root.style.setProperty('--neon', s.accent); else root.style.removeProperty('--neon') // the Gaming look takes its colour from the accent
     root.style.setProperty('--blur', `${Math.max(0, Number(s.blur) || 0)}px`)
     root.style.setProperty('--skin-op', String(Math.max(0, Math.min(1, (Number(s.opacity) || 0) / 100)).toFixed(3))) // Glass opacity fades the skin's paint: 100 = as designed
   } else {
-    root.style.removeProperty('--skin-op')
+    root.style.removeProperty('--skin-op'); root.style.removeProperty('--neon')
     root.style.setProperty('--accent', s.accent)
     root.style.setProperty('--glass', `linear-gradient(180deg, ${rgba(t.top, al[0])}, ${rgba(t.bottom, al[1])})`)
     root.style.setProperty('--blur', `${Math.max(0, Number(s.blur) || 0)}px`)

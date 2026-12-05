@@ -44,7 +44,36 @@ app.whenReady().then(async () => {
   await test('scene: the camera pans to the dock, then the right island', async () => { await wait(800); const dock = await inView('.island.dock'); await wait(1100); await shot('3-bar-right'); return dock && (await js(`(() => { const v = document.querySelector('.s-film-view').getBoundingClientRect(); const e = [...document.querySelectorAll('.s-film-view .island.side.right')].pop().getBoundingClientRect(); return e.left + e.width / 2 > v.left && e.left + e.width / 2 < v.right })()`)) })
   await test('scene: hover shows the app preview in shot, with the cursor', async () => { if (!(await waitScene('hover'))) return false; await wait(2100); await shot('4-hover'); return (await inView('.slot.force-hover .preview')) && (await js(`document.querySelector('.s-film-cursor').classList.contains('show')`)) })
   await test('scene: the Start menu opens', async () => { if (!(await waitScene('start'))) return false; await wait(1400); await shot('5-start'); return (await js(`!!document.querySelector('.s-film-frame .panel')`)) })
+  await test('scene: search shows a timer, then a unit conversion', async () => {
+    if (!(await waitScene('search'))) return false
+    await wait(1500); const a = await js(`document.querySelector('.s-film-frame .launcher')?.textContent || ''`)
+    await wait(1500); await shot('5b-search'); const b = await js(`document.querySelector('.s-film-frame .launcher')?.textContent || ''`)
+    return /Timer: 10 min/i.test(a) && /km/i.test(b)
+  })
   await test('scene: the dock right-click menu opens in shot', async () => { if (!(await waitScene('dock'))) return false; await wait(1800); await shot('6-dock'); return (await inView('.ctx')) })
+  await test('scene: the microphone mutes (red) and the volume panel shows the per-app mixer', async () => {
+    if (!(await waitScene('mic'))) return false
+    await wait(900); const muted = await js(`!!document.querySelector('.s-film-frame .chip.mic.muted')`)
+    await wait(1100); await shot('6b-mic'); const mixer = await js(`document.querySelectorAll('.s-film-frame .quick .mx-row').length`)
+    return muted && mixer >= 3 && (await inView('.quick'))
+  })
+  await test('scene: the bar switches to Gaming (neon look, GPU and net, session timer) and opens the games shelf', async () => {
+    if (!(await waitScene('scenes'))) return false
+    await wait(2100); const skin = await js(`document.querySelector('.s-film-frame [data-skin]')?.dataset.skin || 'none'`); await shot('6c-gaming')
+    const chips = await js(`(() => { const f = document.querySelector('.s-film-frame'); return !!f.querySelector('[aria-label="GPU 63"]') && !!f.querySelector('[aria-label="Net 24"]') && !!f.querySelector('.chip.session.live') })()`)
+    await wait(1600); await shot('6d-games')
+    const games = await js(`document.querySelectorAll('.s-film-frame .games-panel .gitem').length`)
+    return skin === 'esports' && chips && games === 4
+  })
+  await test('scene: pets walk inside the bar, one after another, with their names', async () => {
+    if (!(await waitScene('pets'))) return false
+    await wait(800)
+    const info = () => js(`(() => { const f = document.querySelector('.s-film-frame'), p = f.querySelector('.pet'), d = f.querySelector('.dock'); if (!p || !d) return null; const a = p.getBoundingClientRect(), b = d.getBoundingClientRect(); return { cls: p.className, name: f.querySelector('.s-film-super-t')?.textContent, inside: a.left >= b.left - 6 && a.right <= b.right + 6 && a.top >= b.top - 10 && a.bottom <= b.bottom + 4 } })()`)
+    const one = await info(); await shot('6e-pets')
+    await wait(1300); const two = await info()
+    await wait(1100); const three = await info()
+    return !!one && !!two && !!three && one.cls.includes('pet-bully') && two.cls.includes('pet-prism') && three.cls.includes('pet-snowman') && one.inside && two.inside && three.inside && /Rocky/.test(one.name) && /Prisma/.test(two.name) && /Frosty/.test(three.name)
+  })
   await test('scene: the looks cut through styles and skins', async () => { if (!(await waitScene('looks'))) return false; await wait(2400); await shot('7-looks'); const skin = await js(`document.querySelector('.s-film-frame [data-skin]')?.dataset.skin || ''`); await wait(1000); await shot('8-looks-xmas'); return skin === 'camo' || skin === 'retro-8bit' })
   await test('scene: the end card shows the call to action', async () => { if (!(await waitScene('outro'))) return false; await wait(2600); await shot('9-end'); return (await js(`document.querySelectorAll('.s-film-points li').length`)) === 3 && (await js(`!!document.querySelector('.s-film-cta')`)) })
   await test('subtitles show the spoken line', async () => (await js(`document.querySelector('.s-film-sub')?.textContent || ''`)).includes('Get PrismTB'))

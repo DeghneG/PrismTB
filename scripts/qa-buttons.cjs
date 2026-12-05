@@ -89,6 +89,59 @@ app.whenReady().then(async () => {
   await test('quick: "Open Windows quick settings" sends key', async () => { await js(`click(byLabel('Network, volume and battery'))`); await wait(500); await js(`click([...document.querySelectorAll('.quick button')].find(b => b.textContent.includes('quick settings')))`); return has('shellKey', 'quick') })
   await test('quick: Settings button launches settings', async () => { await js(`click(byLabel('Network, volume and battery'))`); await wait(500); await js(`click([...document.querySelectorAll('.quick button')].find(b => b.textContent.trim() === 'Settings'))`); return has('launch', 'settings') })
 
+  // ---- microphone ----
+  await test('mic: button is on the right island when a microphone exists', async () => js(`!!byLabel('Mute microphone')`))
+  await test('mic: click mutes the microphone', async () => { await js(`click(byLabel('Mute microphone'))`); await wait(200); return has('setMicMute', true) })
+  await test('mic: while muted the button says so and turns red', async () => {
+    await js(`__qa.emit('audio', { micMuted: true })`); await wait(150)
+    const ok = await js(`!!byLabel('Unmute microphone') && byLabel('Unmute microphone').classList.contains('muted') && getComputedStyle(byLabel('Unmute microphone')).color === 'rgb(255, 107, 107)'`)
+    await js(`__qa.emit('audio', { micMuted: false })`); await wait(100)
+    return ok
+  })
+  await test('mic: the button follows a change made elsewhere (shortcut, headset)', async () => {
+    await js(`__qa.emit('audio', { micMuted: true })`); await wait(120)
+    const on = await js(`byLabel('Unmute microphone') && byLabel('Unmute microphone').getAttribute('aria-pressed')`)
+    await js(`__qa.emit('audio', { micMuted: false })`); await wait(120)
+    return on === 'true' && (await js(`byLabel('Mute microphone').getAttribute('aria-pressed')`)) === 'false'
+  })
+  await test('mic: no microphone, no button', async () => {
+    await js(`__qa.emit('audio', { micPresent: false })`); await wait(120)
+    const gone = await js(`!byLabel('Mute microphone') && !byLabel('Unmute microphone')`)
+    await js(`__qa.emit('audio', { micPresent: true })`); await wait(120)
+    return gone && (await js(`!!byLabel('Mute microphone')`))
+  })
+  await test('mic: the tooltip names the shortcut', async () => (await js(`byLabel('Mute microphone').title`)).includes('Ctrl+Alt+M'))
+
+  // ---- volume mixer ----
+  await test('mixer: the volume panel lists each app with its own slider', async () => {
+    await js(`click(byLabel('Network, volume and battery'))`); await wait(600)
+    return (await js(`document.querySelectorAll('.mx-row').length`)) === 2 && (await js(`!!byLabel('Spotify volume') && !!byLabel('Riot Client volume')`))
+  })
+  await test('mixer: dragging an app slider sets that app only', async () => {
+    await js(`click(byLabel('Network, volume and battery'))`); await wait(600)
+    await js(`(() => { const i = byLabel('Spotify volume'); setInput(i, '33'); i.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })) })()`)
+    await wait(200); return (await has('setAppVolume', 'Spotify', 33)) && !(await has('setVolume'))
+  })
+  await test('mixer: an app mute button mutes that app (names with spaces work)', async () => {
+    await js(`click(byLabel('Network, volume and battery'))`); await wait(600)
+    await js(`click(byLabel('Unmute Riot Client'))`); await wait(150)
+    return has('setAppMute', 'Riot Client', false)
+  })
+  await test('mixer: muted app is shown muted, sound-making app is highlighted', async () => {
+    await js(`click(byLabel('Network, volume and battery'))`); await wait(600)
+    return (await js(`byLabel('Unmute Riot Client').getAttribute('aria-pressed')`)) === 'true' && (await js(`document.querySelectorAll('.mx-row.live').length`)) === 1
+  })
+  await test('mixer: the main volume slider and mute still work beside it', async () => {
+    await js(`click(byLabel('Network, volume and battery'))`); await wait(600)
+    await js(`click(byLabel('Mute'))`); return has('setMute', true)
+  })
+  await test('settings: the microphone shortcut field saves a new combo', async () => {
+    await js(`click(byLabel('Prism settings'))`); await wait(450)
+    await js(`byLabel('Microphone mute shortcut').click()`)
+    await js(`byLabel('Microphone mute shortcut').dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyK', key: 'k', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }))`); await wait(150)
+    return has('setSettings', { micKey: { ctrl: true, shift: true, alt: false, code: 'KeyK' } })
+  })
+
   // ---- calendar ----
   await test('calendar: next/previous month changes label', async () => {
     await js(`click(byLabel('Date and time'))`); await wait(500)
@@ -176,6 +229,78 @@ app.whenReady().then(async () => {
 
   // ---- Search ----
   const openSearch = async () => { await js(`click(byLabel('Search'))`); await wait(550) }
+  const typeQ = async (v) => { await js(`setInput($('.launcher input'), ${JSON.stringify(v)})`); await wait(250) }
+  const enterKey = () => js(`$('.launcher input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`)
+  const firstRow = () => js(`$('.results li').textContent`)
+  await test('search: "timer 5m" offers a 5 minute timer, and Enter starts it and closes the box', async () => {
+    await openSearch(); await typeQ('timer 5m')
+    const shown = (await firstRow()).includes('Timer: 5 min') && (await firstRow()).includes('Enter starts')
+    await enterKey(); await wait(200)
+    return shown && (await has('startTimer', 300000, '')) && !(await panelOpen('.launcher'))
+  })
+  await test('search: "timer 10m pasta" keeps the name; "set a timer for 1h30m" works', async () => {
+    await openSearch(); await typeQ('timer 10m pasta'); const a = (await firstRow()).includes('pasta'); await enterKey(); await wait(200)
+    await openSearch(); await typeQ('set a timer for 1h30m'); const b = (await firstRow()).includes('1 h 30 min'); await enterKey(); await wait(200)
+    return a && b && (await has('startTimer', 600000, 'pasta')) && (await has('startTimer', 5400000, ''))
+  })
+  await test('search: a plain word that merely contains "timer" starts nothing', async () => { await openSearch(); await typeQ('timer app'); const t = (await firstRow()).includes('Timer:'); return !t })
+  await test('search: "10 km in miles" shows the answer and Enter copies it (box stays open)', async () => {
+    await openSearch(); await typeQ('10 km in miles')
+    const row = await firstRow()
+    await enterKey(); await wait(150)
+    return row.includes('10 km = 6.21371 mi') && row.includes('Enter copies') && (await panelOpen('.launcher'))
+  })
+  await test('search: temperature "100 c to f" and "72°F in °C"', async () => {
+    await openSearch(); await typeQ('100 c to f'); const a = (await firstRow()).includes('100 °C = 212 °F')
+    await typeQ('72°F in °C'); const b = (await firstRow()).includes('72 °F = 22.2222 °C')
+    return a && b
+  })
+  await test('search: "5 usd to eur" asks for rates once and shows the answer', async () => {
+    await openSearch(); await typeQ('5 usd to eur'); await wait(300)
+    const row = await firstRow()
+    await typeQ('100 php to usd'); await wait(200)
+    const row2 = await firstRow()
+    const asked = await js(`calls().filter(c => c[0] === 'getRates').length`)
+    return row.includes('5.00 USD = 2.50 EUR') && row2.includes('100.00 PHP = 2.00 USD') && asked === 1
+  })
+  await test('search: no exchange rates (offline) says so instead of guessing', async () => {
+    await js(`__qa.setRates(null)`)
+    await openSearch(); await typeQ('5 usd to eur'); await wait(300)
+    const row = await firstRow()
+    await js(`__qa.setRates({ rates: { USD: 1, EUR: 0.5, PHP: 50 }, date: 'd', stale: false })`)
+    return row.includes("Can't reach the exchange rates")
+  })
+  await test('search: sums still work beside the new commands', async () => { await openSearch(); await typeQ('12*(3+4)'); return (await firstRow()).includes('= 84') })
+  await test('search: unknown text still offers the web search', async () => { await openSearch(); await typeQ('zzzqq'); return (await js(`$('.results').textContent.includes('Search the web')`)) })
+  await test('search: the hint lists the new commands', async () => { await openSearch(); const t = await js(`$('.launcher .hint').textContent`); return t.includes('timer 5m') && t.includes('10 km in miles') && t.includes('5 usd to eur') })
+
+  // ---- timers on the bar ----
+  await test('timer chip: no timer, no chip', async () => js(`!document.querySelector('.chip.timer')`))
+  await test('timer chip: shows the time left; hover offers Cancel; click cancels that timer', async () => {
+    await js(`__qa.emit('timers', [{ id: 7, label: '', ms: 300000, endsAt: Date.now() + 272000 }])`); await wait(250)
+    const txt = await js(`document.querySelector('.chip.timer b').textContent`)
+    const label = await js(`document.querySelector('.chip.timer').getAttribute('aria-label')`)
+    await js(`document.querySelector('.chip.timer').click()`); await wait(150)
+    return /^4:3\d$|^4:2\d$/.test(txt) && label.startsWith('Cancel timer') && (await has('cancelTimer', 7))
+  })
+  await test('timer chip: several timers show the soonest and a count', async () => {
+    await js(`__qa.emit('timers', [{ id: 1, label: '', ms: 1, endsAt: Date.now() + 61000 }, { id: 2, label: '', ms: 1, endsAt: Date.now() + 600000 }, { id: 3, label: '', ms: 1, endsAt: Date.now() + 900000 }])`); await wait(250)
+    const txt = await js(`document.querySelector('.chip.timer').textContent`)
+    return txt.includes('1:0') && txt.includes('+2')
+  })
+  await test('timer chip: the time counts down on its own', async () => {
+    await js(`__qa.emit('timers', [{ id: 4, label: '', ms: 1, endsAt: Date.now() + 61000 }])`); await wait(250)
+    const a = await js(`document.querySelector('.chip.timer b').textContent`); await wait(2200)
+    const b = await js(`document.querySelector('.chip.timer b').textContent`)
+    return a !== b
+  })
+  await test('timer chip: when a timer finishes the chip says so, and a click dismisses it', async () => {
+    await js(`__qa.emit('timers', [])`); await js(`__qa.emit('timer-done', { id: 4, label: 'pasta', ms: 1 })`); await wait(250)
+    const done = await js(`document.querySelector('.chip.timer.done') && document.querySelector('.chip.timer.done').textContent`)
+    await js(`document.querySelector('.chip.timer.done').click()`); await wait(150)
+    return done && done.includes('pasta') && (await js(`!document.querySelector('.chip.timer')`))
+  })
+
   await test('search: math result shown', async () => { await openSearch(); await js(`setInput($('.launcher input'), '12*(3+4)')`); await wait(200); return js(`$('.results').textContent.includes('= 84')`) })
   await test('search: Enter on web result searches the web', async () => { await openSearch(); await js(`setInput($('.launcher input'), 'zzzqq')`); await wait(200); await js(`$('.launcher input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`); return has('webSearch', 'zzzqq') })
   await test('search: arrow keys move selection', async () => { await openSearch(); await js(`setInput($('.launcher input'), 'c')`); await wait(500); await js(`$('.launcher input').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))`); await wait(300); return (await js(`[...document.querySelectorAll('.results li')].findIndex(l => l.classList.contains('sel'))`)) === 1 })
@@ -255,6 +380,127 @@ app.whenReady().then(async () => {
   })
 
   await test('hover: only the hovered icon pops (no neighbor lift, no sticky focus pop)', async () => js(`(() => { const rules = [...document.styleSheets].flatMap(s => [...s.cssRules]).map(r => r.cssText).join(' '); return !rules.includes('+ .slot') && !rules.includes('+ .slot:hover') && !rules.includes('focus-within .tb-btn') })()`))
+
+  // ---- scenes: Default / Gaming / Work ----
+  const G = [
+    { id: 'steam:1', name: 'Hades', source: 'steam', exe: null, seconds: 5400, lastPlayed: 2, sessions: 3, running: false, hasCover: true },
+    { id: 'manual:x', name: 'Celeste', source: 'manual', exe: 'C:/g/celeste.exe', seconds: 0, lastPlayed: 0, sessions: 0, running: false, hasCover: false },
+    { id: 'riot:valorant', name: 'VALORANT', source: 'riot', exe: null, seconds: 120, lastPlayed: 3, sessions: 1, running: true, hasCover: false },
+  ]
+  const skin = () => js(`document.documentElement.dataset.skin || 'none'`)
+  const sceneLabel = () => js(`document.querySelector('.scene-btn')?.getAttribute('aria-label')`)
+  const pickScene = async (name) => { await js(`esc()`); await wait(250); await js(`click(document.querySelector('.scene-btn'))`); await wait(350); await js(`click([...document.querySelectorAll('.scene-opt')].find(b => b.textContent.startsWith('${name}')))`); await wait(500) }
+  await test('scenes: the bar starts on Default, with its own skin and the weather chip', async () => (await sceneLabel()) === 'Scene: Default' && (await skin()) === 'none' && (await js(`!!byLabel('Weather') && !byLabel('Games') && !byLabel('Work tools')`)))
+  await test('scenes: the scene button lists Default, Gaming and Work', async () => {
+    await js(`click(document.querySelector('.scene-btn'))`); await wait(350)
+    const t = await js(`[...document.querySelectorAll('.scene-opt')].map(b => b.textContent).join('|')`)
+    await js(`esc()`); await wait(200)
+    return t.includes('Default') && t.includes('Gaming') && t.includes('Work')
+  })
+  await test('scenes: Gaming wears the esports look, hides the weather and shows Games + session timer', async () => {
+    await js(`__qa.clear()`); await pickScene('Gaming')
+    return (await has('setScene', 'gaming')) && (await skin()) === 'esports' && (await sceneLabel()) === 'Scene: Gaming' && (await js(`!byLabel('Weather') && !!byLabel('Games')`))
+  })
+  await test('scenes: the session timer waits for a game; it starts when one is detected', async () => {
+    const idle = await js(`byLabel('No game detected yet')?.textContent`)
+    await js(`__qa.emit('game-playing', { id: 'riot:valorant', name: 'VALORANT' })`); await wait(1500)
+    const live = await js(`document.querySelector('.chip.session.live')?.getAttribute('aria-label')`)
+    await js(`__qa.emit('game-playing', { id: 'riot:valorant', name: 'VALORANT' })`); await wait(200)
+    const same = await js(`document.querySelectorAll('.chip.session.live').length`)
+    return idle === 'No game yet' && /^Playing VALORANT, session time 0:00:0[0-9]$/.test(live) && same === 1
+  })
+  await test('scenes: Gaming shows GPU and net latency from the main process, and colours the ping', async () => {
+    await js(`__qa.emit('game-stats', { gpu: 63, ping: 25 })`); await wait(250)
+    const a = await js(`byLabel('GPU 63')?.textContent + '|' + byLabel('Net 25')?.textContent + '|' + byLabel('Net 25')?.className`)
+    await js(`__qa.emit('game-stats', { gpu: null, ping: null })`); await wait(250)
+    return a.includes('63%') && a.includes('25 ms') && a.includes('good') && (await js(`byLabel('GPU unknown')?.textContent.includes('--')`))
+  })
+  await test('scenes: the games shelf only exists in Gaming (button opens it)', async () => {
+    await js(`__qa.setGames(${JSON.stringify(G)})`); await js(`click(byLabel('Games'))`); await wait(500)
+    const t = await js(`[...document.querySelectorAll('.games-panel .gitem')].map(b => b.textContent).join('|')`)
+    return t.includes('Hades') && t.includes('1.5 h played') && t.includes('Playing now') && t.includes('Not played yet')
+  })
+  await test('scenes: the Start menu no longer carries the games row', async () => {
+    await js(`esc()`); await wait(250); await js(`click(byLabel('Start'))`); await wait(600)
+    const none = !(await js(`!!document.querySelector('.launcher .games')`)); await js(`esc()`); return none
+  })
+  await test('games shelf: click starts the game and closes the panel', async () => {
+    await js(`esc()`); await wait(250); await js(`click(byLabel('Games'))`); await wait(500); await js(`__qa.clear()`)
+    await js(`click(byLabel('Hades'))`); await wait(300)
+    return (await has('launchGame', 'steam:1')) && !(await js(`!!document.querySelector('.games-panel')`))
+  })
+  await test('games shelf: Add button asks for a game', async () => { await js(`click(byLabel('Games'))`); await wait(500); await js(`click(byLabel('Add a game'))`); await wait(200); return has('addGame') })
+  await test('games shelf: right-click -> Remove from games', async () => {
+    await js(`esc()`); await wait(250); await js(`click(byLabel('Games'))`); await wait(500)
+    await js(`document.querySelector('.gitem[aria-label="VALORANT"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 500, clientY: 400 }))`); await wait(250)
+    await menuBtn('Remove from games'); await wait(500)
+    return (await has('removeGame', 'riot:valorant')) && !(await js(`!!document.querySelector('.gitem[aria-label="VALORANT"]')`))
+  })
+  await test('games shelf: empty state tells how games get here', async () => {
+    await js(`__qa.setGames([])`); await js(`esc()`); await wait(250); await js(`click(byLabel('Games'))`); await wait(600)
+    return js(`!!document.querySelector('.games-empty')`)
+  })
+  await test('scenes: the shortcut moves on to Work and asks what you need', async () => {
+    await js(`esc()`); await wait(200); await js(`__qa.emit('scene-cycle', true)`); await wait(500)
+    const asked = (await sceneLabel()) === 'Scene: Work' && (await skin()) === 'none' && (await js(`!!document.querySelector('.work-pick') && document.querySelectorAll('.work-pick input').length === 4 && !byLabel('Weather') && !byLabel('Games')`))
+    if (!asked) return false
+    for (const name of ['Clock', 'Quick notes']) await js(`click([...document.querySelectorAll('.work-pick input')].find(i => i.parentElement.textContent.startsWith('${name}')))`)
+    await js(`click([...document.querySelectorAll('.work-pick button')].find(b => b.textContent === 'Start working'))`); await wait(500)
+    return js(`!document.querySelector('.work-pick') && !!document.querySelector('.work') && !document.querySelector('.work [aria-label="Clock and calendar"]') && !!document.querySelector('.work [aria-label="Focus timer"]') && !document.querySelector('.work [aria-label="Quick notes"]') && !!document.querySelector('.work [aria-label="Windows and clipboard"]')`)
+  })
+  await test('scenes: Work lists open windows and the clipboard; a click focuses / copies again', async () => {
+    await js(`esc()`); await wait(250); await js(`click(byLabel('Work tools'))`); await wait(450); await js(`__qa.emit('clip', ['first copy', 'second'])`); await wait(300); await js(`__qa.clear()`)
+    await js(`click(document.querySelector('.work .w-item.clip'))`); await js(`click(document.querySelector('.work .w-list .w-item:not(.clip)'))`); await wait(200)
+    return (await has('copyClip', 'first copy')) && (await js(`calls().some(c => c[0] === 'focus')`))
+  })
+  await test('scenes: the focus timer starts a 25 minute timer', async () => {
+    await js(`esc()`); await wait(250); await js(`click(byLabel('Work tools'))`); await wait(450); await js(`__qa.clear()`); await js(`click([...document.querySelectorAll('.work .seg-btn')].find(b => b.textContent === 'Focus 25 min'))`); await wait(200)
+    return has('startTimer', 1500000, 'Focus')
+  })
+  await test('scenes: the Work button reopens the panel', async () => { await js(`esc()`); await wait(250); await js(`click(byLabel('Work tools'))`); await wait(400); return js(`!!document.querySelector('.work')`) })
+  await test('scenes: Default brings the skin and the weather chip back', async () => {
+    await pickScene('Default')
+    return (await sceneLabel()) === 'Scene: Default' && (await skin()) === 'none' && (await js(`!!byLabel('Weather') && !byLabel('Games') && !byLabel('Work tools') && !document.querySelector('.work')`))
+  })
+  // ---- accent colour wheel, and the Gaming accent ----
+  const wheelBtn = () => js(`click(byLabel('Pick any colour'))`)
+  const openWheel = async () => { await js(`esc()`); await wait(250); await openSettings(); await wheelBtn(); await wait(300) }
+  await test('accent wheel (Default): the wheel opens, a click on it picks a colour that becomes the accent', async () => {
+    await openWheel()
+    if (!(await js(`!!document.querySelector('.wheel .wheel-disc') && !!document.querySelector('.wheel .wheel-hex input')`))) return false
+    // the right edge of the wheel is hue 90 (yellow-green); the click lands at the very edge, fully vivid
+    await js(`(() => { const d = document.querySelector('.wheel-disc'), b = d.getBoundingClientRect(); const o = { bubbles: true, clientX: b.left + b.width - 2, clientY: b.top + b.height / 2, pointerId: 1, buttons: 1 }; d.dispatchEvent(new PointerEvent('pointerdown', o)) })()`); await wait(300)
+    const acc = await js(`getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()`)
+    const hex = await js(`document.querySelector('.wheel-hex input').value`)
+    return /^#[0-9a-f]{6}$/.test(acc) && acc === hex && acc !== '#7cc4ff'
+  })
+  await test('accent wheel: typing a hex colour sets it', async () => {
+    await openWheel(); await js(`setInput(document.querySelector('.wheel-hex input'), '#12ab34')`); await wait(300)
+    return (await has('setSettings', { accent: '#12ab34' })) && (await js(`getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()`)) === '#12ab34'
+  })
+  await test('accent wheel: a half-typed hex is ignored until it is complete', async () => {
+    await openWheel(); await js(`__qa.clear()`); await js(`setInput(document.querySelector('.wheel-hex input'), '#12ab')`); await wait(300)
+    return !(await js(`calls().some(c => c[0] === 'setSettings' && 'accent' in c[1])`))
+  })
+  await test('accent wheel: the arrow keys turn the hue', async () => {
+    await openWheel(); const before = await js(`document.querySelector('.wheel-hex input').value`)
+    await js(`document.querySelector('.wheel-disc').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))`); await wait(300)
+    return (await js(`document.querySelector('.wheel-hex input').value`)) !== before
+  })
+  await test('gaming accent: in Gaming the row is "Gaming accent" with neon swatches, and a swatch recolours the neon look', async () => {
+    await js(`esc()`); await wait(250); await pickScene('Gaming'); await js(`__qa.clear()`); await openSettings()
+    const label = await js(`[...document.querySelectorAll('.settings .row')].find(r => r.textContent.startsWith('Gaming accent'))?.textContent`)
+    await js(`click(byLabel('Accent #ff2bd6'))`); await wait(300)
+    const neon = await js(`getComputedStyle(document.documentElement).getPropertyValue('--neon').trim()`)
+    return !!label && (await has('setSettings', { gamingAccent: '#ff2bd6' })) && neon === '#ff2bd6' && !(await js(`calls().some(c => c[0] === 'setSettings' && 'accent' in c[1])`))
+  })
+  await test('gaming accent: the wheel colours the neon look too, and Default keeps its own accent', async () => {
+    await openWheel(); await js(`setInput(document.querySelector('.wheel-hex input'), '#00aaff')`); await wait(300)
+    const neon = await js(`getComputedStyle(document.documentElement).getPropertyValue('--neon').trim()`)
+    await js(`esc()`); await wait(250); await pickScene('Default'); await wait(300)
+    return neon === '#00aaff' && (await js(`getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()`)) !== '#00aaff' && !(await js(`!!document.documentElement.style.getPropertyValue('--neon')`))
+  })
+  await js(`esc()`)
 
   const fails = results.filter(([, r]) => r !== 'PASS')
   console.log('\n' + results.map(([n, r]) => `${r === 'PASS' ? 'PASS' : 'FAIL'}  ${n}${r === 'PASS' ? '' : '  -> ' + r}`).join('\n'))

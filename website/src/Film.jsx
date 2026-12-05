@@ -9,9 +9,11 @@ import './film.css'
 
 gsap.registerPlugin(SplitText)
 
-// A 28-second commercial played live in the page: the real PrismTB bar on a sample desktop, shot with a moving
+// A 47-second commercial played live in the page: the real PrismTB bar on a sample desktop, shot with a moving
 // camera, big text supers, letterbox subtitles, a recorded voice (Kokoro, Apache 2.0) and a beat synthesized in the
 // browser. One GSAP master timeline is the clock (t, in seconds); GSAP also tweens the camera, text and cuts; cuts land on the beat (120 BPM, so every 0.5 s).
+// The newer features (search commands, the microphone and mixer, scenes, pets) are shown through the bar's `showcase` props,
+// which stand in for the real system on this page.
 
 const BEAT = 0.5
 const SCENES = [
@@ -20,13 +22,22 @@ const SCENES = [
   { id: 'bar', dur: 4.5, say: 'Weather and music on the left. Apps in the middle. Clock on the right.' },
   { id: 'hover', dur: 4.5, say: 'Hover for live previews. Click to jump.' },
   { id: 'start', dur: 2.5, say: 'Its own Start menu.' },
+  { id: 'search', dur: 4.5, say: 'Search sets timers, and converts units and currency.' },
   { id: 'dock', dur: 3, say: 'Your apps. Real icons.' },
+  { id: 'mic', dur: 4.5, say: 'Mute your mic from the bar, or with a hotkey. Mix every app.' },
+  { id: 'scenes', dur: 5.5, say: 'Switch scenes. Gaming brings neon, PC stats, and your games.' },
+  { id: 'pets', dur: 4, say: 'Even a pet. Pick one, and give it a name.' },
   { id: 'looks', dur: 4, say: 'Styles and skins. Make it yours.' },
   { id: 'outro', dur: 4, say: 'Free for Windows. Get PrismTB.' },
 ]
 const STARTS = SCENES.reduce((a, s, i) => (a.push(i ? a[i - 1] + SCENES[i - 1].dur : 0), a), [])
-const TOTAL = SCENES.reduce((n, s) => n + s.dur, 0) // 28 s = 56 beats
+const TOTAL = SCENES.reduce((n, s) => n + s.dur, 0) // 46.5 s = 93 beats
 const at = (id) => STARTS[SCENES.findIndex((s) => s.id === id)]
+const END_BEAT = at('outro') / BEAT // the kick drops out and the end card begins here
+
+// The pets shown in the pets scene: [time in scene, pet, first move, name]
+const PET_CUTS = [[0, 'bully', 'run', 'Rocky'], [1.4, 'prism', 'roll', 'Prisma'], [2.7, 'snowman', 'walk', 'Frosty']]
+const petCutAt = (lt) => PET_CUTS.filter((p) => p[0] <= lt).pop() || PET_CUTS[0]
 
 // Looks the "looks" scene cuts through: [time in scene, style, skin, label]
 const LOOKS = [
@@ -47,6 +58,10 @@ const SUPERS = {
   hover: [[0.2, 'Hover.'], [1.1, 'Live previews.'], [3.0, 'Click to jump.']],
   start: [[0.2, 'Its own Start.']],
   dock: [[0.2, 'Your dock.'], [1.2, 'Real icons.']],
+  search: [[0.2, 'Search does more.'], [1.0, 'Timers.'], [2.3, 'Units. Currency.']],
+  mic: [[0.2, 'Mute your mic.'], [1.5, 'Mix every app.']],
+  scenes: [[0.2, 'Scenes.'], [1.1, 'Gaming.'], [3.1, 'Your games.']],
+  pets: PET_CUTS.map((p) => [p[0] + 0.1, 'Meet ' + p[3] + '.']),
   looks: LOOKS.map((l) => [l[0], l[3]]),
 }
 const superAt = (id, lt) => { const list = SUPERS[id]; if (!list) return null; const i = list.filter((s) => s[0] <= lt).length - 1; return i < 0 ? null : { i, text: list[i][1] } }
@@ -59,6 +74,10 @@ const CAMERA = {
   hover: [[0, '[data-app="browser"]', 1.45], [0.9, '.slot.force-hover .preview', 1.4, 0, 1], [3.3, null, 1]],
   start: [[0, '[data-app="start"]', 1.45], [0.7, '.launcher', 1.2, 0, 1], [1.8, null, 1]], // .launcher, not .panel: every dock icon's hidden preview card is a .panel too
   dock: [[0, '[data-app="code"]', 1.6], [0.8, '.ctx', 1.5, 0, 1], [2.1, null, 1]],
+  search: [[0, '[data-app="search"]', 1.45], [0.7, '.launcher', 1.25, 0, 1], [3.8, null, 1]],
+  mic: [[0, '.chip.mic', 1.9, 0, 1], [1.4, '.quick', 1.35, 0, 1], [3.8, null, 1]],
+  scenes: [[0, '.scene-btn', 1.8, 0, 1], [1.3, '.island.side.left', 1.7, 0, 1], [2.5, null, 1], [3.1, '.games-panel', 1.4, 0, 1], [5, null, 1]],
+  pets: [[0, '.island.dock', 1.85], [3.6, null, 1]],
   looks: [[0, null, 1]], // the whole bar, edge to edge, while the looks change
 }
 
@@ -67,12 +86,15 @@ const CURSOR = {
   hover: [{ t: 0.1, sel: '[data-app="explorer"]' }, { t: 0.55, sel: '[data-app="browser"]' }, { t: 2.5, sel: '.slot.force-hover .preview .pv-main', click: 'left' }],
   start: [{ t: 0.05, sel: '[data-app="start"]', click: 'left' }],
   dock: [{ t: 0.05, sel: '[data-app="code"]', click: 'right' }],
+  search: [{ t: 0.05, sel: '[data-app="search"]', click: 'left' }],
+  mic: [{ t: 0.2, sel: '.chip.mic', click: 'left' }, { t: 1.0, sel: '.chip.tray', click: 'left' }, { t: 1.9, sel: '.quick .mx-row input' }],
+  scenes: [{ t: 0.1, sel: '.scene-btn', click: 'left' }, { t: 0.6, sel: '.scene-opt:nth-of-type(2)', click: 'left' }, { t: 2.5, sel: '.games-btn', click: 'left' }],
 }
 
 const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // ---- the music: a small synth, written here so there is no file and no license to worry about ----
-function makeMusic() {
+function makeMusic(endBeat) {
   const AC = window.AudioContext || window.webkitAudioContext
   if (!AC) return null
   const ctx = new AC()
@@ -98,7 +120,7 @@ function makeMusic() {
   // A minor, F, C, G: one chord per bar of 4 beats.
   const CHORDS = [[220, 261.63, 329.63], [174.61, 220, 261.63], [196, 261.63, 329.63], [196, 246.94, 293.66]]
   const ROOTS = [55, 43.65, 65.41, 49]
-  const DROP = 4, END = 48 // beat numbers: the kick comes in with the reveal and leaves for the end card
+  const DROP = 4, END = endBeat // beat numbers: the kick comes in with the reveal and leaves for the end card
   const beat = (b, t0) => {
     const bar = Math.floor(b / 4) % 4, inBar = b % 4
     if (inBar === 0) CHORDS[bar].forEach((f) => voice('triangle', f, t0, 0.07, 0.25, 1.9, 1800))
@@ -182,7 +204,7 @@ export default function Film({ look: baseLook, demo }) {
   useEffect(() => {
     const m = music.current
     if (!sound || !playing) { if (m) m.ctx.suspend(); return }
-    const mm = music.current || (music.current = makeMusic())
+    const mm = music.current || (music.current = makeMusic(END_BEAT))
     if (!mm) return
     mm.ctx.resume()
     const clock = () => (master.current ? master.current.time() : tRef.current)
@@ -227,7 +249,24 @@ export default function Film({ look: baseLook, demo }) {
     return { ...baseLook, style: 'islands', skin: 'none' }
   }, [baseLook, lk && lk[1], lk && lk[2]])
   const hover = scene.id === 'hover' && lt >= 1.0 && lt < 3.9 ? 'browser' : null
-  const panel = scene.id === 'start' && lt >= 0.5 ? 'start' : null
+  const panel = scene.id === 'start' && lt >= 0.5 ? 'start'
+    : scene.id === 'search' && lt >= 0.5 ? 'search'
+      : scene.id === 'mic' && lt >= 1.3 ? 'quick'
+        : scene.id === 'scenes' ? (lt < 0.55 ? null : lt < 1.0 ? 'scenes' : lt >= 3.0 ? 'games' : null)
+          : null
+  const query = scene.id === 'search' ? (lt < 2.2 ? 'timer 10m' : '5 mi in km') : undefined
+  // what the bar's demo mode is told to show: the Gaming scene, the muted mic, the Gaming readings, a pet
+  const pc = scene.id === 'pets' ? petCutAt(lt) : null
+  const gamingNow = scene.id === 'scenes' && lt >= 1.0
+  const micMuted = scene.id === 'mic' && lt >= 0.7
+  const showcase = useMemo(() => {
+    if (!gamingNow && !micMuted && !pc && scene.id !== 'scenes' && scene.id !== 'mic') return undefined
+    const s = { paused: !playing }
+    if (scene.id === 'scenes') { s.scene = gamingNow ? 'gaming' : 'default'; s.gaming = { gpu: 63, ping: 24 }; s.session = { game: { name: 'Skyfall Arena' }, since: Date.now() - 754000 } }
+    if (scene.id === 'mic') s.micMuted = micMuted
+    if (pc) { s.pet = pc[1]; s.opening = pc[2]; s.petName = pc[3] }
+    return s
+  }, [scene.id, gamingNow, micMuted, pc && pc[1], playing])
   const menu = scene.id === 'dock' && lt >= 0.6 ? 'code' : null
 
   // Positions inside the camera layer, whatever the camera is doing at the moment.
@@ -395,7 +434,7 @@ export default function Film({ look: baseLook, demo }) {
   const pickTone = (v) => { setTone(v); try { localStorage.setItem('prismtb-monitor', v) } catch { /* not saved */ } }
 
   return (
-    <div className="s-film" ref={root} role="region" aria-label="A 28-second commercial for PrismTB">
+    <div className="s-film" ref={root} role="region" aria-label={`A ${Math.round(TOTAL)}-second commercial for PrismTB`}>
       <div className="s-mon-tone" role="radiogroup" aria-label="Monitor colour">
         <span>See it on your monitor</span>
         {['black', 'white'].map((v) => (
@@ -410,7 +449,7 @@ export default function Film({ look: baseLook, demo }) {
 
         <div className="s-film-view" ref={view}>
           <div className="s-film-cam" ref={cam}>
-            <Stage appKey="film" look={filmLook} demo={filmDemo} desk="a" wall="a" panel={panel} hover={hover} menu={menu} label="A sample desktop playing the PrismTB commercial" />
+            <Stage appKey="film" look={filmLook} demo={filmDemo} desk="a" wall="a" panel={panel} hover={hover} menu={menu} query={query} showcase={showcase} label="A sample desktop playing the PrismTB commercial" />
             <span ref={cursorEl} className={'s-film-cursor' + (cursorOn ? ' show' : '')} aria-hidden="true">
               <svg viewBox="0 0 24 24" width="26" height="26"><path d="M5 3l14 8-6 1.6L9.6 19z" fill="#fff" stroke="#0b1020" strokeWidth="1.4" strokeLinejoin="round" /></svg>
               {click && <i key={scene.id + step} className={'s-film-ripple ' + click} />}

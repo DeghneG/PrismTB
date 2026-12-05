@@ -3,6 +3,63 @@ import { usePanelIn } from '../motion.js'
 import { ChevL, ChevR } from './Icons.jsx'
 import { NetIcon, VolIcon, BatteryIcon } from './RightIsland.jsx'
 
+const mixIcons = new Map()
+function MixIcon({ app }) {
+  const [src, setSrc] = useState(app.path ? mixIcons.get(app.path) || null : null)
+  useEffect(() => {
+    if (!app.path || mixIcons.has(app.path) || !window.prism) return
+    let dead = false
+    window.prism.exeIcon(app.path).then((u) => { if (u) mixIcons.set(app.path, u); if (!dead) setSrc(u) })
+    return () => { dead = true }
+  }, [app.path])
+  return src ? <img className="mx-ico" src={src} alt="" draggable="false" /> : <span className="mx-ico ph">{app.name[0]}</span>
+}
+
+function MixRow({ app }) {
+  const [v, setV] = useState(null) // local value while dragging
+  const shown = v ?? app.volume
+  const commit = () => { if (v !== null) window.prism?.setAppVolume(app.name, v); setV(null) }
+  return (
+    <div className={'mx-row' + (app.active ? ' live' : '')}>
+      <MixIcon app={app} />
+      <span className="mx-name" title={app.name}>{app.name}</span>
+      <input
+        type="range" min="0" max="100" value={shown} aria-label={app.name + ' volume'} style={{ '--pct': shown + '%' }}
+        onChange={(e) => setV(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit}
+      />
+      <button className="chip icon mx-mute" aria-label={(app.muted ? 'Unmute ' : 'Mute ') + app.name} aria-pressed={app.muted} onClick={() => window.prism?.setAppMute(app.name, !app.muted)}>
+        <VolIcon volume={shown} muted={app.muted || shown === 0} />
+      </button>
+    </div>
+  )
+}
+
+// One slider per program that has an audio session, like the Windows volume mixer. Refreshes while the panel is open.
+const DEMO_APPS = [
+  { name: 'Music', volume: 70, muted: false, active: true },
+  { name: 'Browser', volume: 45, muted: false, active: true },
+  { name: 'Game chat', volume: 90, muted: false, active: false },
+  { name: 'Notifications', volume: 30, muted: true, active: false },
+]
+function Mixer() {
+  const [apps, setApps] = useState(window.prism?.getAudioApps ? null : DEMO_APPS) // the website's sample bar has no real apps
+  useEffect(() => {
+    if (!window.prism?.getAudioApps) return
+    let dead = false, busy = false
+    const go = () => { if (busy) return; busy = true; window.prism.getAudioApps().then((r) => { if (!dead && r && Array.isArray(r.apps)) setApps(r.apps) }).finally(() => { busy = false }) }
+    go()
+    const t = setInterval(go, 2500)
+    return () => { dead = true; clearInterval(t) }
+  }, [])
+  if (apps === null) return null
+  return (
+    <div className="mixer" role="group" aria-label="Volume per app">
+      <div className="mx-title">Apps</div>
+      {apps.length === 0 ? <small className="mx-empty">No app is playing sound</small> : apps.map((a) => <MixRow key={a.name} app={a} />)}
+    </div>
+  )
+}
+
 export function QuickPanel({ tray, setVolume, setMute }) {
   const { net, audio, battery } = tray
   const [v, setV] = useState(null) // local value while dragging
@@ -24,6 +81,7 @@ export function QuickPanel({ tray, setVolume, setMute }) {
         />
         <small className="qv">{audio.muted ? 'Muted' : shown + '%'}</small>
       </div>
+      <Mixer />
       <div className="qrow tiles">
         <div className={'qtile' + (net.connected ? ' on' : '')}>
           <NetIcon type={net.type} />
@@ -46,9 +104,8 @@ export function QuickPanel({ tray, setVolume, setMute }) {
 
 const DOW = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
 
-export function CalendarPanel() {
-  const root = useRef(null)
-  usePanelIn(root)
+// The clock and month grid on their own, so the Work panel can hold them too.
+export function CalendarMini() {
   const [today, setToday] = useState(new Date())
   useEffect(() => { const i = setInterval(() => setToday(new Date()), 1000); return () => clearInterval(i) }, [])
   const [cur, setCur] = useState(new Date(today.getFullYear(), today.getMonth(), 1))
@@ -58,7 +115,7 @@ export function CalendarPanel() {
   const isToday = (d) => d && d === today.getDate() && cur.getMonth() === today.getMonth() && cur.getFullYear() === today.getFullYear()
   const shift = (n) => setCur(new Date(cur.getFullYear(), cur.getMonth() + n, 1))
   return (
-    <div ref={root} className="panel calendar" role="dialog" aria-label="Calendar">
+    <>
       <div className="big">
         <b>{today.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</b>
         <small>{today.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}</small>
@@ -74,6 +131,12 @@ export function CalendarPanel() {
         {DOW.map((d) => <small key={d} className="dow">{d}</small>)}
         {cells.map((d, i) => <span key={i} className={'cd' + (isToday(d) ? ' today' : '')}>{d}</span>)}
       </div>
-    </div>
+    </>
   )
+}
+
+export function CalendarPanel() {
+  const root = useRef(null)
+  usePanelIn(root)
+  return <div ref={root} className="panel calendar" role="dialog" aria-label="Calendar"><CalendarMini /></div>
 }
