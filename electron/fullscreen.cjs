@@ -100,9 +100,28 @@ function fullscreenWindows(excludePids = []) {
   return found
 }
 
+// The program in front, if it covers a whole monitor with no title bar (a game, or a video in full screen): the rectangle
+// of that monitor in physical pixels, else null. A maximized normal window has a title bar, so it never counts.
+const GetForegroundWindow = user32.func('uintptr_t __stdcall GetForegroundWindow()')
+const WS_CAPTION = 0xc00000
+function fullscreenForeground(ownPids = []) {
+  try {
+    const hwnd = GetForegroundWindow()
+    if (!hwnd || !IsWindowVisible(hwnd)) return null
+    const cls = new Uint16Array(256); const cn = GetClassNameW(hwnd, cls, 256)
+    if (SHELL_CLASSES.has(text(cls, cn))) return null
+    const pid = [0]; GetWindowThreadProcessId(hwnd, pid)
+    if (!pid[0] || ownPids.includes(pid[0])) return null
+    if ((GetWindowLongW(hwnd, GWL_STYLE) & WS_CAPTION) === WS_CAPTION) return null
+    const r = {}
+    if (!GetWindowRect(hwnd, r)) return null
+    return monitorRects().find((m) => r.left <= m.x + 2 && r.top <= m.y + 2 && r.right >= m.x + m.width - 2 && r.bottom >= m.y + m.height - 2) || null
+  } catch { return null }
+}
+
 // explorer.exe also owns invisible shell windows titled "Windows Explorer"; only these classes are real folder windows.
 function isFolderWindow(hwnd) {
   try { const cls = new Uint16Array(256); const n = GetClassNameW(Number(hwnd), cls, 256); return /^(CabinetWClass|ExploreWClass)$/.test(text(cls, n)) } catch { return false }
 }
 
-module.exports = { isFolderWindow, fullscreenWindows, HELPER_TITLES }
+module.exports = { fullscreenForeground, isFolderWindow, fullscreenWindows, HELPER_TITLES }

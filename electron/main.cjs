@@ -75,16 +75,22 @@ let notifyPlaying = () => {} // tells the bar which game is being played (set on
 let liveWindowIds = new Set() // windows from the latest sample: only these may be focused or closed from the bar
 const knownExes = new Set() // only exes seen in the live window list may have their icon read
 let getWindows
-// While a full-screen game is in front, the bar must never catch the mouse or take focus: a scroll or a click that
-// lands on it would pull the game out of full screen. It stays drawn, but everything passes through to the game.
+// While a full-screen game is in front, the bar on that monitor disappears (like the Windows taskbar does) and
+// can never catch the mouse or take focus: a scroll or a click on it would pull the game out of full screen.
 let gameInFront = false
-function setGameInFront(on) {
-  if (on === gameInFront) return
-  gameInFront = on
-  for (const w of barWindows.values()) {
+function applyGameFront(rect) {
+  let any = false
+  for (const [id, w] of barWindows) {
     if (w.isDestroyed()) continue
-    try { w.setFocusable(!on); if (on) w.setIgnoreMouseEvents(true) } catch { /* window going away */ }
+    const d = displayById(id)
+    let covered = false
+    if (rect && d) { const m = screen.dipToScreenRect(null, d.bounds); covered = Math.abs(m.x - rect.x) <= 2 && Math.abs(m.y - rect.y) <= 2 && Math.abs(m.width - rect.width) <= 2 }
+    any = any || covered
+    if (!!w.__covered === covered) continue
+    w.__covered = covered
+    try { w.setOpacity(covered ? 0 : 1); w.setFocusable(!covered); if (covered) w.setIgnoreMouseEvents(true) } catch { /* window going away */ }
   }
+  gameInFront = any
 }
 async function sampleWindows() {
   try {
@@ -581,7 +587,7 @@ function applyLogin() {
 app.whenReady().then(() => {
   settings = loadSettings()
 
-  ipcMain.on('set-ignore-mouse', (e, ignore) => { if (!gameInFront) BrowserWindow.fromWebContents(e.sender)?.setIgnoreMouseEvents(ignore, { forward: true }) })
+  ipcMain.on('set-ignore-mouse', (e, ignore) => { const w = BrowserWindow.fromWebContents(e.sender); if (w && !w.__covered) w.setIgnoreMouseEvents(ignore, { forward: true }) })
   ipcMain.handle('settings:get', () => settings)
   ipcMain.handle('settings:set', (_e, patch) => { settings = { ...settings, ...patch }; saveSettings(settings); if ('bars' in patch) syncBars(); else if ('reserveSpace' in patch || 'uiScale' in patch) { applyReserve(); schedulePin() } if ('hideTaskbar' in patch) applyTaskbar(); if ('startAtLogin' in patch) applyLogin(); if ('micKey' in patch || 'sceneKey' in patch) registerMicKeyFn(); return settings })
   let thumbCache = { at: 0, map: {} }
@@ -881,6 +887,7 @@ app.whenReady().then(() => {
   timeline('bars created')
   selfHeal.start()
   applyLogin()
+  setInterval(() => applyGameFront(require('./fullscreen.cjs').fullscreenForeground([process.pid])), 400)
   registerMicKeyFn()
   // The Windows key opens PrismTB's Start menu (on the monitor the mouse is on) instead of Windows' own.
   try {
