@@ -51,7 +51,8 @@ export default function Faq() {
   const reset = () => { setQuery(''); setCat('All'); if (searchRef.current) searchRef.current.focus() }
 
   return (
-    <section id="faq" className="s-section faq">
+    <section id="faq" className="s-section">
+      <div className="faq">
       <div className="faq-side">
         <h2>Questions, answered.</h2>
         <p className="faq-lead">Short answers, with the honest parts left in.</p>
@@ -75,6 +76,7 @@ export default function Faq() {
             <div><button type="button" onClick={reset}>Clear search</button> <a href={`${SITE.repo}/issues`}>Ask on GitHub</a></div>
           </div>
         )}
+      </div>
       </div>
     </section>
   )
