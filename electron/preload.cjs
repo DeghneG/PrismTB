@@ -35,6 +35,7 @@ contextBridge.exposeInMainWorld('prism', {
   getThumbs: (ids) => ipcRenderer.invoke('thumbs', ids),
   hasTrayChevron: () => ipcRenderer.invoke('tray:chevron'),
   showHiddenIcons: (x) => ipcRenderer.send('tray:overflow', x),
+  primeHiddenIcons: () => ipcRenderer.send('tray:prime'),
   hasBattery: () => ipcRenderer.invoke('battery:present'),
   getAudio: () => ipcRenderer.invoke('audio:get'),
   setVolume: (v) => ipcRenderer.invoke('audio:set', v),

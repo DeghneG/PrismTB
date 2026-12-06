@@ -829,6 +829,15 @@ app.whenReady().then(() => {
     if (key) pressWinKey(key)
   })
   ipcMain.handle('tray:chevron', () => tray.hasChevron())
+  // Hovering the ^ gets Windows' taskbar ready ahead of the click, so the flyout opens without the wait.
+  let primedAt = 0
+  ipcMain.on('tray:prime', () => {
+    if (!settings.taskbarWindowHidden || taskbarHold) return
+    taskbarHold = true; primedAt = Date.now()
+    try { taskbar.setHidden('primary', false) } catch {}
+    setTimeout(() => { if (taskbarHold && primedAt && Date.now() - primedAt >= 2400 && !tray.overflowVisible() && !opening) { taskbarHold = false; primedAt = 0; try { if (settings.taskbarWindowHidden) taskbar.setHidden('primary', true) } catch {} } }, 2500)
+  })
+  let opening = false
   ipcMain.on('tray:overflow', (e, screenX) => {
     const clicked = BrowserWindow.fromWebContents(e.sender)
     const d = clicked ? screen.getDisplayMatching(clicked.getBounds()) : screen.getPrimaryDisplay()
@@ -841,9 +850,11 @@ app.whenReady().then(() => {
     // Windows ignores the chevron while the taskbar window is hidden, so bring it back (it stays off-screen
     // under auto-hide) just for the flyout, then hide it again once the flyout closes.
     const hidden = settings.taskbarWindowHidden
-    if (hidden) { taskbarHold = true; try { taskbar.setHidden('primary', false) } catch {} }
+    const ready = primedAt && Date.now() - primedAt > 350 // already shown by the hover, and has had time to lay out
+    opening = true; primedAt = 0
+    if (hidden && !taskbarHold) { taskbarHold = true; try { taskbar.setHidden('primary', false) } catch {} }
     const finish = () => {
-      taskbarHold = false
+      taskbarHold = false; opening = false
       try { if (settings.taskbarWindowHidden) taskbar.setHidden('primary', true) } catch {}
     }
     // The tray needs a moment to lay out after being un-hidden, so retry until the flyout is really open.
@@ -860,9 +871,9 @@ app.whenReady().then(() => {
           // closed after being open, never opened, or gave up after ~10s: put the taskbar back out of sight
           if ((seen && !vis) || (!seen && ticks > 4) || ticks > 40) { clearInterval(poll); finish() }
         }, 250)
-      }, 420)
+      }, 200)
     }
-    setTimeout(() => attempt(1), 160)
+    setTimeout(() => attempt(1), ready ? 0 : 160)
   })
   ipcMain.on('take-focus', (e) => { const w = BrowserWindow.fromWebContents(e.sender); w?.focus(); w?.webContents.focus() })
 

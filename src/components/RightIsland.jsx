@@ -68,6 +68,7 @@ export default function RightIsland({ tray, panel, onPanel, onSettings, onMic, m
       {chevron && (
         <button
           className="chip icon chev" aria-label="Show hidden icons" title="Show hidden icons"
+          onPointerEnter={() => window.prism?.primeHiddenIcons?.()}
           onClick={(e) => window.prism?.showHiddenIcons(e.screenX)}
         >
           <svg viewBox="0 0 24 24" width="16" height="16" {...S}><path d="M6 15l6-6 6 6" /></svg>
