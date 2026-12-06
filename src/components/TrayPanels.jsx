@@ -16,16 +16,16 @@ function MixIcon({ app }) {
 }
 
 function MixRow({ app }) {
-  const [v, setV] = useState(null) // local value while dragging
-  const shown = v ?? app.volume
-  const commit = () => { if (v !== null) window.prism?.setAppVolume(app.name, v); setV(null) }
+  const held = useHeld(app.volume)
+  const shown = held.shown
+  const commit = () => { if (held.value !== null) { window.prism?.setAppVolume(app.name, held.value); held.done() } }
   return (
     <div className={'mx-row' + (app.active ? ' live' : '')}>
       <MixIcon app={app} />
       <span className="mx-name" title={app.name}>{app.name}</span>
       <input
         type="range" min="0" max="100" value={shown} aria-label={app.name + ' volume'} style={{ '--pct': shown + '%' }}
-        onChange={(e) => setV(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit}
+        onChange={(e) => held.drag(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit}
       />
       <button className="chip icon mx-mute" aria-label={(app.muted ? 'Unmute ' : 'Mute ') + app.name} aria-pressed={app.muted} onClick={() => window.prism?.setAppMute(app.name, !app.muted)}>
         <VolIcon volume={shown} muted={app.muted || shown === 0} />
@@ -41,6 +41,20 @@ const DEMO_APPS = [
   { name: 'Game chat', volume: 90, muted: false, active: false },
   { name: 'Notifications', volume: 30, muted: true, active: false },
 ]
+// A slider keeps the value you picked for a moment after you let go. Windows reports the old level for a second or
+// two, and showing that made the bar jump back before settling.
+function useHeld(real) {
+  const [v, setV] = useState(null)
+  const timer = useRef(0)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  return {
+    shown: v ?? real,
+    drag: (n) => { clearTimeout(timer.current); setV(n) },
+    done: () => { clearTimeout(timer.current); timer.current = setTimeout(() => setV(null), 2500) },
+    value: v,
+  }
+}
+
 function Mixer() {
   const [apps, setApps] = useState(window.prism?.getAudioApps ? null : DEMO_APPS) // the website's sample bar has no real apps
   useEffect(() => {
@@ -62,10 +76,10 @@ function Mixer() {
 
 export function QuickPanel({ tray, setVolume, setMute }) {
   const { net, audio, battery } = tray
-  const [v, setV] = useState(null) // local value while dragging
+  const held = useHeld(audio.volume)
   const root = useRef(null)
   usePanelIn(root)
-  const shown = v ?? audio.volume
+  const shown = held.shown
   return (
     <div ref={root} className="panel quick" role="dialog" aria-label="Quick settings">
       <div className="qrow">
@@ -75,9 +89,9 @@ export function QuickPanel({ tray, setVolume, setMute }) {
         <input
           type="range" min="0" max="100" value={shown} aria-label="Volume"
           style={{ '--pct': shown + '%' }}
-          onChange={(e) => setV(Number(e.target.value))}
-          onPointerUp={() => { if (v !== null) setVolume(v); setV(null) }}
-          onKeyUp={() => { if (v !== null) { setVolume(v); setV(null) } }}
+          onChange={(e) => held.drag(Number(e.target.value))}
+          onPointerUp={() => { if (held.value !== null) { setVolume(held.value); held.done() } }}
+          onKeyUp={() => { if (held.value !== null) { setVolume(held.value); held.done() } }}
         />
         <small className="qv">{audio.muted ? 'Muted' : shown + '%'}</small>
       </div>

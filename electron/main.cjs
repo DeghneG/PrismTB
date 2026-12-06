@@ -612,6 +612,10 @@ app.whenReady().then(() => {
   ipcMain.on('launch', (_e, target) => {
     if (typeof target !== 'string' || !target) return
     // Only launch from the fixed launcher map defined below.
+    if (target === 'taskview') { // Win+Tab, once: opening it through explorer.exe made it flash open and shut
+      if (Date.now() - lastTaskView > 900) { lastTaskView = Date.now(); pressWinKey(0x09) }
+      return
+    }
     const cmd = LAUNCHERS[target]
     if (cmd) spawn('cmd.exe', ['/c', 'start', '', ...cmd], { detached: true, stdio: 'ignore', windowsHide: true }).unref()
   })
@@ -926,6 +930,7 @@ function onStuck(why) {
   app.quit()
 }
 
+let lastTaskView = 0
 // Whitelisted launch commands, keyed by pinned app id.
 const LAUNCHERS = {
   explorer: ['explorer.exe'],
