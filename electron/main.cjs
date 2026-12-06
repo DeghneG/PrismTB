@@ -860,18 +860,24 @@ app.whenReady().then(() => {
     // The tray needs a moment to lay out after being un-hidden, so retry until the flyout is really open.
     const attempt = (n) => {
       tray.showOverflow(anchor, area)
-      setTimeout(() => {
-        if (!tray.overflowVisible() && n < 3) return attempt(n + 1)
-        if (!hidden) return
-        let seen = tray.overflowVisible(), ticks = 0
-        const poll = setInterval(() => {
-          ticks++
-          const vis = tray.overflowVisible()
-          if (vis) seen = true
-          // closed after being open, never opened, or gave up after ~10s: put the taskbar back out of sight
-          if ((seen && !vis) || (!seen && ticks > 4) || ticks > 40) { clearInterval(poll); finish() }
-        }, 250)
-      }, 200)
+      // Never click again while the first click may still be opening it (a second click closes it): wait up to 700 ms.
+      let waited = 0
+      const look = setInterval(() => {
+        waited += 40
+        if (tray.overflowVisible()) { clearInterval(look); watch() }
+        else if (waited >= 700) { clearInterval(look); if (n < 3) attempt(n + 1); else watch() }
+      }, 40)
+    }
+    const watch = () => {
+      if (!hidden) return
+      let seen = tray.overflowVisible(), ticks = 0
+      const poll = setInterval(() => {
+        ticks++
+        const vis = tray.overflowVisible()
+        if (vis) seen = true
+        // closed after being open, never opened, or gave up after ~10s: put the taskbar back out of sight
+        if ((seen && !vis) || (!seen && ticks > 4) || ticks > 40) { clearInterval(poll); finish() }
+      }, 250)
     }
     setTimeout(() => attempt(1), ready ? 0 : 160)
   })
