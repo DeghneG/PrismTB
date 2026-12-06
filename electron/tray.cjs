@@ -39,26 +39,56 @@ function showOverflow(anchorXPhysical, area) {
   if (!btn) return false
   PostMessageW(btn, BM_CLICK, 0, 0)
   if (typeof anchorXPhysical === 'number' && area) {
-    // Move the flyout the moment it appears (every few ms), so it never shows at Windows' own spot and then jumps.
+    // The flyout is drawn by Windows, so it is animated from outside: the moment it appears it is made see-through and
+    // dropped a little, then GSAP eases it up into place while it fades in. Nothing is ever shown at Windows' own spot.
     let tries = 0
     const timer = setInterval(() => {
       tries++
       try {
         const ov = FindWindowW('NotifyIconOverflowWindow', null)
         if (ov && IsWindowVisible(ov)) {
+          clearInterval(timer)
           const r = {}
           GetWindowRect(ov, r)
           const w = r.right - r.left, h = r.bottom - r.top
           const x = Math.max(area.left, Math.min(area.right - w, Math.round(anchorXPhysical - w / 2)))
           const y = area.barTop - h
-          if (r.left !== x || r.top !== y) SetWindowPos(ov, 0, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE)
-          if (tries > 12 && r.left === x && r.top === y) clearInterval(timer)
+          animateIn(ov, x, y)
         }
       } catch {}
       if (tries > 120) clearInterval(timer)
     }, 8)
   }
   return true
+}
+
+const GetWindowLongPtrW = user32.func('intptr_t __stdcall GetWindowLongPtrW(uintptr_t h, int i)')
+const SetWindowLongPtrW = user32.func('intptr_t __stdcall SetWindowLongPtrW(uintptr_t h, int i, intptr_t v)')
+const SetLayeredWindowAttributes = user32.func('bool __stdcall SetLayeredWindowAttributes(uintptr_t h, uint32 key, uint8 alpha, uint32 flags)')
+const GWL_EXSTYLE = -20, WS_EX_LAYERED = 0x80000, LWA_ALPHA = 2
+let gsap = null
+function animateIn(ov, x, y) {
+  const place = (dy) => SetWindowPos(ov, 0, x, Math.round(y + dy), 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE)
+  const settle = () => { try { SetLayeredWindowAttributes(ov, 0, 255, LWA_ALPHA); SetWindowLongPtrW(ov, GWL_EXSTYLE, Number(GetWindowLongPtrW(ov, GWL_EXSTYLE)) & ~WS_EX_LAYERED); place(0) } catch {} }
+  try {
+    gsap ??= (require('gsap').gsap || require('gsap').default)
+    SetWindowLongPtrW(ov, GWL_EXSTYLE, Number(GetWindowLongPtrW(ov, GWL_EXSTYLE)) | WS_EX_LAYERED)
+    SetLayeredWindowAttributes(ov, 0, 0, LWA_ALPHA)
+    const RISE = 22
+    place(RISE)
+    const s = { p: 0 }
+    gsap.to(s, {
+      p: 1, duration: 0.42, ease: 'expo.out',
+      onUpdate: () => {
+        try {
+          if (!IsWindowVisible(ov)) { gsap.killTweensOf(s); settle(); return } // closed while animating
+          SetLayeredWindowAttributes(ov, 0, Math.min(255, Math.round(Math.min(1, s.p * 1.6) * 255)), LWA_ALPHA)
+          place(RISE * (1 - s.p))
+        } catch {}
+      },
+      onComplete: settle,
+    })
+  } catch { settle() }
 }
 
 function overflowVisible() {
