@@ -38,7 +38,7 @@ const BAR_HEIGHT = 520
 
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json')
 const DEFAULTS = { theme: 'dark', accent: '#7cc4ff', city: '', cityLat: null, cityLon: null, reserveSpace: true, skin: 'none', bars: 'all', discordKeys: { mute: null, deafen: null }, micKey: { ctrl: true, alt: true, shift: false, code: 'KeyM' }, sceneKey: { ctrl: true, alt: true, shift: false, code: 'KeyS' }, gamingAccent: '#39ff88', pet: 'prism', petNames: {}, workPicks: { clock: true, focus: true, notes: true, windows: true }, workNotes: '', pins: null, hideTaskbar: false, taskbarRestoreTo: null, taskbarWindowHidden: false,
-  startAtLogin: false, style: 'islands', opacity: 70, blur: 40, uiScale: 1, reduceMotion: false, showWeather: true, showSystem: true, showMusic: true }
+  startAtLogin: false, style: 'islands', opacity: 70, blur: 40, uiScale: 1, reduceMotion: false, showWeather: true, showSystem: true, showMusic: true, showExtras: true }
 
 function loadSettings() {
   try {

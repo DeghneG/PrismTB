@@ -145,4 +145,29 @@ export function Robot({ w, h }) {
   )
 }
 
-export const ART = { prism: Prism, bully: Bully, 'ghost-white': GhostWhite, 'ghost-black': GhostBlack, camo: Camo, pixel: Pixel, snowman: Snowman, robot: Robot }
+// A round, fluffy, snow-white furball with big glossy eyes and little tan ears. Drawn from scratch for PrismTB.
+export function Poro({ w, h }) {
+  return (
+    <Svg w={w} h={h} box="0 0 100 94">
+      <defs><radialGradient id="pet-poro" cx=".42" cy=".35" r=".8"><stop offset="0" stopColor="#ffffff" /><stop offset=".7" stopColor="#eef4fb" /><stop offset="1" stopColor="#c6d6ea" /></radialGradient></defs>
+      <ellipse cx="50" cy="88" rx="30" ry="4" fill="#000" opacity=".25" />
+      <g className="p-bob"><g className="p-body">
+        <ellipse cx="36" cy="84" rx="9" ry="5" fill="#b98b5e" /><ellipse cx="64" cy="84" rx="9" ry="5" fill="#b98b5e" />
+        <path className="p-ear" data-ox="26" data-oy="26" d="M20 30 C14 16 20 6 30 8 C34 16 34 24 32 32 Z" fill="#b98b5e" /><path className="p-ear" data-ox="74" data-oy="26" d="M80 30 C86 16 80 6 70 8 C66 16 66 24 68 32 Z" fill="#b98b5e" />
+        <g fill="url(#pet-poro)">
+          <circle cx="50" cy="50" r="34" /><circle cx="22" cy="52" r="11" /><circle cx="78" cy="52" r="11" /><circle cx="30" cy="74" r="11" /><circle cx="70" cy="74" r="11" /><circle cx="50" cy="80" r="12" /><circle cx="32" cy="26" r="10" /><circle cx="68" cy="26" r="10" /><circle cx="50" cy="18" r="10" />
+        </g>
+        <path d="M44 14 C46 8 54 8 56 14 C52 12 48 12 44 14 Z" fill="#b98b5e" />
+        <g className="p-face">
+          <g className="p-eyeopen"><g className="p-eye"><ellipse cx="36" cy="50" rx="8" ry="10" fill="#14161f" /><ellipse cx="64" cy="50" rx="8" ry="10" fill="#14161f" /><circle cx="39" cy="46" r="3" fill="#fff" /><circle cx="67" cy="46" r="3" fill="#fff" /><circle cx="34" cy="54" r="1.4" fill="#fff" opacity=".8" /><circle cx="62" cy="54" r="1.4" fill="#fff" opacity=".8" /></g></g>
+          <ellipse cx="50" cy="62" rx="4" ry="3" fill="#e58a98" />
+          <path d="M44 67 Q50 72 56 67" stroke="#3a2a30" strokeWidth="2" fill="none" strokeLinecap="round" />
+          <ellipse className="p-tongue" cx="50" cy="72" rx="3.4" ry="4" fill="#ff8fa6" opacity="0" />
+          <ellipse cx="23" cy="62" rx="5" ry="3" fill="#ff9fb4" opacity=".5" /><ellipse cx="77" cy="62" rx="5" ry="3" fill="#ff9fb4" opacity=".5" />
+        </g>
+      </g></g>
+    </Svg>
+  )
+}
+
+export const ART = { poro: Poro, prism: Prism, bully: Bully, 'ghost-white': GhostWhite, 'ghost-black': GhostBlack, camo: Camo, pixel: Pixel, snowman: Snowman, robot: Robot }

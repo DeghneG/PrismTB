@@ -14,7 +14,7 @@ app.whenReady().then(async () => {
   const t = (n, f) => { try { results.push([n, f() === false ? 'FAIL' : 'PASS']) } catch (e) { results.push([n, 'FAIL ' + String(e.message).slice(0, 90)]) } }
 
   // ---- pure ----
-  t('every pet has a behaviour and a unique id', () => PETS.length === 8 && new Set(PETS.map((p) => p.id)).size === 8 && PETS.every((p) => typeof BRAINS[p.id] === 'function'))
+  t('every pet has a behaviour and a unique id', () => PETS.length === 9 && new Set(PETS.map((p) => p.id)).size === 9 && PETS.every((p) => typeof BRAINS[p.id] === 'function'))
   t('choose never repeats the last action, and follows the weights', () => {
     const tab = [['a', 1], ['b', 1], ['c', 8]]
     for (let i = 0; i < 300; i++) if (choose(tab, 'c') === 'c') return false
@@ -61,7 +61,7 @@ app.whenReady().then(async () => {
 
   const inBar = (s, g) => s.every((p) => p.l >= g.dock.l - 2 && p.r <= g.dock.r + 2 && p.t >= g.dock.t - 3 && p.b <= g.dock.b + 1) // inside the dock island, not on top of it
   await T('the prism is the default pet, and it lives inside the bar', async () => { await wait(500); const p = await js(`ps()`), g = await js(`geo()`); return !!p && inBar([p], g) && (await js(`!!$('.pet-prism')`)) })
-  await T('Pets button opens the picker with all eight pets and "No pet"', async () => { await openPets(); const n = await js(`document.querySelectorAll('.pet-grid [role=radio]').length`); const on = await js(`document.querySelector('.pet-opt.on')?.getAttribute('aria-label')`); return n === 9 && on === 'Prism' })
+  await T('Pets button opens the picker with all nine pets and "No pet"', async () => { await openPets(); const n = await js(`document.querySelectorAll('.pet-grid [role=radio]').length`); const on = await js(`document.querySelector('.pet-opt.on')?.getAttribute('aria-label')`); return n === 10 && on === 'Prism' })
   await T('picking a pet puts it on the bar and saves the choice', async () => { await js(`__qa.clear()`); await choosePet('American bully'); return !!(await js(`!!$('.pet-bully')`)) && !(await js(`!!$('.pet-prism')`)) && (await js(`calls().some(c => c[0] === 'setSettings' && c[1].pet === 'bully')`)) })
   await T('naming: the name box saves a cleaned name', async () => {
     await openPets(); await js(`setInput($('.pet-namebox input'), '  Tank  ')`); await wait(700)
@@ -143,6 +143,9 @@ app.whenReady().then(async () => {
     return flakes >= 1 && maxMarks >= 4 && bad === 0 && span(moved, 'l') >= 60
   })
   await T('snowman: switching pets leaves no snow behind', async () => { await choosePet('Prism'); await wait(300); return (await js(`document.querySelectorAll('.pet-trail, .pet-flake').length`)) === 0 })
+  await T('poro: bounces along inside the bar', async () => { await start('Poro', 'bounce'); const s = await watch(4500); return finite(s) && inBar(s, await js(`geo()`)) && span(s, 'l') >= 40 })
+  await T('poro: wiggles, snacks and looks curious without leaving the bar', async () => { let ok = true; for (const f of ['wiggle', 'snack', 'curious']) { await start('Poro', f); const s = await watch(2500); ok = ok && finite(s) && inBar(s, await js(`geo()`)) } return ok })
+  await T('every pet shows its name above it, and the name cannot be clicked', async () => { await start('American bully', 'rest'); const r = await js(`(() => { const n = document.querySelector('.pet .pet-name'); const p = document.querySelector('.pet'); if (!n) return null; const a = n.getBoundingClientRect(), b = p.getBoundingClientRect(); return { text: n.textContent, above: a.bottom <= b.top + 14, none: getComputedStyle(n).pointerEvents === 'none' } })()`); return !!r && r.text.length > 0 && r.above && r.none })
   await T('robot: patrols inside the bar', async () => { await start('Neon robot', 'patrol'); const s = await watch(3500); return finite(s) && inBar(s, await js(`geo()`)) && span(s, 'l') >= 60 })
   await T('every pet stays on screen over a long random run', async () => {
     for (const p of PETS) {

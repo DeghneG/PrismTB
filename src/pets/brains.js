@@ -326,4 +326,45 @@ export async function robot(c) {
   }
 }
 
-export const BRAINS = { prism, bully, 'ghost-white': ghost, 'ghost-black': ghost, camo, pixel, snowman, robot }
+// ---------- Poro: a bouncy snow-furball ----------
+export async function poro(c) {
+  const body = c.q('.p-body'), ears = c.qa('.p-ear'), tongue = c.q('.p-tongue'), bob = c.q('.p-bob')
+  breathe(c, 1.1, 0.9); blink(c)
+  gsap.set(ears, { transformOrigin: '50% 100%' })
+  c.loop(ears, { rotation: 6, startAt: { rotation: -6 }, duration: 1.1, ease: 'sine.inOut', yoyo: true, repeat: -1 })
+  let last
+  while (c.alive()) {
+    c.land('dock')
+    const a = c.still ? 'rest' : c.pick([['rest', 2], ['bounce', 5], ['wiggle', 3], ['snack', 2], ['curious', 2]], last); last = a
+    const g = c.g()
+    if (a === 'rest') await c.wait(rand(1.5, 3.5))
+    else if (a === 'bounce') {
+      const dir = side(g, c.x()), n = Math.round(rand(2, 5))
+      for (let i = 0; i < n && c.alive(); i++) {
+        const nx = clamp(c.x() + dir * rand(26, 42), g.minX, g.maxX)
+        await c.to(bob, { scaleY: 0.82, scaleX: 1.12, duration: 0.1, transformOrigin: '50% 100%' }) // crouch
+        c.to(bob, { scaleY: 1.08, scaleX: 0.95, duration: 0.14, transformOrigin: '50% 100%' })
+        await c.hop(nx, g.floorY, { h: 6, dur: 0.4 })
+        await c.to(bob, { scaleY: 0.88, scaleX: 1.08, duration: 0.08, transformOrigin: '50% 100%' }) // land
+        await c.to(bob, { scaleY: 1, scaleX: 1, duration: 0.18, ease: 'back.out(3)', transformOrigin: '50% 100%' })
+      }
+    } else if (a === 'wiggle') {
+      gsap.set(body, { transformOrigin: '50% 100%' })
+      for (let i = 0; i < 8 && c.alive(); i++) await c.to(body, { rotation: i % 2 ? 9 : -9, duration: 0.07, ease: 'sine.inOut' })
+      await c.to(body, { rotation: 0, duration: 0.18, ease: 'back.out(3)' })
+      await c.to(bob, { y: -4, duration: 0.18, yoyo: true, repeat: 1, ease: 'power2.out' })
+    } else if (a === 'snack') {
+      c.to(tongue, { opacity: 1, duration: 0.12 })
+      for (let i = 0; i < 6 && c.alive(); i++) await c.to(bob, { scaleY: i % 2 ? 1 : 0.9, scaleX: i % 2 ? 1 : 1.06, duration: 0.16, transformOrigin: '50% 100%' })
+      await c.to(tongue, { opacity: 0, duration: 0.2 })
+      await c.to(bob, { scaleY: 1, scaleX: 1, duration: 0.15 })
+    } else if (a === 'curious') {
+      gsap.set(body, { transformOrigin: '50% 100%' })
+      await c.to(body, { rotation: -12, duration: 0.3, ease: 'power2.out' }); await c.wait(rand(0.5, 1))
+      await c.to(body, { rotation: 12, duration: 0.4, ease: 'power2.inOut' }); await c.wait(rand(0.5, 1))
+      await c.to(body, { rotation: 0, duration: 0.3, ease: 'back.out(2)' })
+    }
+  }
+}
+
+export const BRAINS = { poro, prism, bully, 'ghost-white': ghost, 'ghost-black': ghost, camo, pixel, snowman, robot }

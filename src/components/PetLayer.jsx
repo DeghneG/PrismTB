@@ -24,6 +24,7 @@ export default function PetLayer({ petId, name, still = false, opening = null, p
   return (
     <div ref={layer} className="pet-layer">
       <div ref={el} className={'pet pet-' + spec.id} aria-hidden="true" data-name={name} style={{ width: spec.w, height: spec.h }}>
+        {name && <span className="pet-name">{name}</span>}
         <div className="pet-tilt"><div className="pet-flip"><Art w={spec.w} h={spec.h} /></div></div>
       </div>
     </div>

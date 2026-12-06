@@ -255,6 +255,9 @@ export default function SettingsPanel({ settings, update, onClose, onResetDock, 
       <Choice label="Now playing" value={!!settings.showMusic} options={onOff} onChange={(v) => update({ showMusic: v })} />
       <CityPicker settings={settings} update={update} />
 
+      <div className="group-title">Right island</div>
+      <Choice label="Pet, scene and mic buttons" value={settings.showExtras !== false} options={onOff} onChange={(v) => update({ showExtras: v })} />
+
       <div className="group-title">Dock</div>
       <DockEditor pins={pins} onAdd={onPinApp} onRemove={onUnpin} onMove={onMove} onReset={onResetDock} />
       <small className="hint-line">Pick the apps you want here; they show with their real icons. You can also right-click an app on the dock.</small>

@@ -24,7 +24,7 @@ export function useLive() {
 }
 
 export function useSettings() {
-  const [s, setS] = useState({ theme: 'dark', accent: '#7cc4ff', city: '', pins: null, cityLat: null, cityLon: null, reserveSpace: true, skin: 'none', bars: 'all', discordKeys: { mute: null, deafen: null }, micKey: { ctrl: true, alt: true, shift: false, code: 'KeyM' }, sceneKey: { ctrl: true, alt: true, shift: false, code: 'KeyS' }, gamingAccent: '#39ff88', pet: 'prism', petNames: {}, workPicks: { clock: true, focus: true, notes: true, windows: true }, workNotes: '', hideTaskbar: false, startAtLogin: false, style: 'islands', opacity: 70, blur: 40, uiScale: 1, reduceMotion: false, showWeather: true, showSystem: true, showMusic: true })
+  const [s, setS] = useState({ theme: 'dark', accent: '#7cc4ff', city: '', pins: null, cityLat: null, cityLon: null, reserveSpace: true, skin: 'none', bars: 'all', discordKeys: { mute: null, deafen: null }, micKey: { ctrl: true, alt: true, shift: false, code: 'KeyM' }, sceneKey: { ctrl: true, alt: true, shift: false, code: 'KeyS' }, gamingAccent: '#39ff88', pet: 'prism', petNames: {}, workPicks: { clock: true, focus: true, notes: true, windows: true }, workNotes: '', hideTaskbar: false, startAtLogin: false, style: 'islands', opacity: 70, blur: 40, uiScale: 1, reduceMotion: false, showWeather: true, showSystem: true, showMusic: true, showExtras: true })
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem('prism-settings') || 'null')

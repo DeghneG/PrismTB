@@ -8,6 +8,7 @@ export const PETS = [
   { id: 'camo', label: 'Camo soldier', w: 34, h: 38, name: 'Sarge', blurb: 'Crawls, climbs icons, stands guard' },
   { id: 'pixel', label: '8-bit invader', w: 40, h: 36, free: true, name: 'Pixel', blurb: 'Walks, climbs, hangs from the top' },
   { id: 'snowman', label: 'Snowman', w: 32, h: 38, name: 'Frosty', blurb: 'Cold air, snowflakes and a snow trail' },
+  { id: 'poro', label: 'Poro', w: 34, h: 32, name: 'Poro', blurb: 'A fluffy bouncy snow-furball: hops, wiggles, snacks' },
   { id: 'robot', label: 'Neon robot', w: 36, h: 36, name: 'Volt', blurb: 'Patrols the bar with a glowing visor' },
 ]
 export const DEFAULT_PET = 'prism'

@@ -48,7 +48,7 @@ export function BatteryIcon({ level, charging }) {
   )
 }
 
-export default function RightIsland({ tray, panel, onPanel, onSettings, onMic, micHint, timers = [], timerDone = null, onCancelTimer, onDismissTimer, scene = null, session = { game: null, since: 0 }, onPets }) {
+export default function RightIsland({ tray, panel, onPanel, onSettings, onMic, micHint, timers = [], timerDone = null, onCancelTimer, onDismissTimer, scene = null, session = { game: null, since: 0 }, onPets, showExtras = true }) {
   const [now, setNow] = useState(new Date())
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 1000)
@@ -93,15 +93,15 @@ export default function RightIsland({ tray, panel, onPanel, onSettings, onMic, m
       {scene === 'work' && (
         <button className={'chip work-btn' + (panel === 'work' || panel === 'workpick' ? ' on' : '')} aria-label="Work tools" onClick={() => onPanel('work')}><SceneIcon id="work" /><b>Work</b></button>
       )}
-      {scene && onPets && (
+      {showExtras && scene && onPets && (
         <button className={'chip icon pets-btn' + (panel === 'pets' ? ' on' : '')} aria-label="Pets" title="Pick and name your pet" onClick={onPets}>
           <svg viewBox="0 0 24 24" width="18" height="18" {...S} aria-hidden="true"><circle cx="6" cy="10" r="1.8" /><circle cx="10" cy="6" r="1.8" /><circle cx="15" cy="6" r="1.8" /><circle cx="19" cy="10" r="1.8" /><path d="M8 18c0-3 2-5 4-5s4 2 4 5c0 1.5-1.2 2-2.5 1.6-1-.3-2-.3-3 0C9.2 20 8 19.500 8 18z" /></svg>
         </button>
       )}
-      {scene && (
+      {showExtras && scene && (
         <button className={'chip icon scene-btn' + (panel === 'scenes' ? ' on' : '')} aria-label={'Scene: ' + SCENES.find((s) => s.id === scene).name} title="Switch scene" onClick={() => onPanel('scenes')}><SceneIcon id={scene} /></button>
       )}
-      {audio.micPresent && (
+      {showExtras && audio.micPresent && (
         <button
           className={'chip icon mic' + (audio.micMuted ? ' muted' : '')} aria-label={audio.micMuted ? 'Unmute microphone' : 'Mute microphone'} aria-pressed={!!audio.micMuted}
           title={(audio.micMuted ? 'Microphone is muted' : 'Microphone is on') + (micHint ? ' (' + micHint + ')' : '')} onClick={onMic}
