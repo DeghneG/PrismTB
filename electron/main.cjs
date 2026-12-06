@@ -829,14 +829,6 @@ app.whenReady().then(() => {
     if (key) pressWinKey(key)
   })
   ipcMain.handle('tray:chevron', () => tray.hasChevron())
-  // Hovering the ^ gets Windows' taskbar ready ahead of the click, so the flyout opens without the wait.
-  let primedAt = 0
-  ipcMain.on('tray:prime', () => {
-    if (!settings.taskbarWindowHidden || taskbarHold) return
-    taskbarHold = true; primedAt = Date.now()
-    try { taskbar.setHidden('primary', false) } catch {}
-    setTimeout(() => { if (taskbarHold && primedAt && Date.now() - primedAt >= 2400 && !tray.overflowVisible() && !opening) { taskbarHold = false; primedAt = 0; try { if (settings.taskbarWindowHidden) taskbar.setHidden('primary', true) } catch {} } }, 2500)
-  })
   let opening = false
   ipcMain.on('tray:overflow', (e, screenX) => {
     const clicked = BrowserWindow.fromWebContents(e.sender)
@@ -850,9 +842,8 @@ app.whenReady().then(() => {
     // Windows ignores the chevron while the taskbar window is hidden, so bring it back (it stays off-screen
     // under auto-hide) just for the flyout, then hide it again once the flyout closes.
     const hidden = settings.taskbarWindowHidden
-    const ready = primedAt && Date.now() - primedAt > 350 // already shown by the hover, and has had time to lay out
-    opening = true; primedAt = 0
-    if (hidden && !taskbarHold) { taskbarHold = true; try { taskbar.setHidden('primary', false) } catch {} }
+    opening = true
+    if (hidden && !taskbarHold) { taskbarHold = true; try { taskbar.showGhost('primary') } catch {} }
     const finish = () => {
       taskbarHold = false; opening = false
       try { if (settings.taskbarWindowHidden) taskbar.setHidden('primary', true) } catch {}

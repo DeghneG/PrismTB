@@ -59,7 +59,28 @@ function windowsOf(kind) {
   return list
 }
 function anyVisible(kind = 'all') { return windowsOf(kind).some((h) => IsWindowVisible(h)) }
-function setHidden(kind, hide) { windowsOf(kind).forEach((h) => ShowWindow(h, hide ? SW_HIDE : SW_SHOWNA)) }
+// A "ghost" window is shown but invisible and click-through: Windows' hidden-icons flyout needs the taskbar window to
+// exist, and showing it for real made the original taskbar slide up over PrismTB.
+const GetWindowLongPtrW = user32.func('intptr_t __stdcall GetWindowLongPtrW(uintptr_t h, int i)')
+const SetWindowLongPtrW = user32.func('intptr_t __stdcall SetWindowLongPtrW(uintptr_t h, int i, intptr_t v)')
+const SetLayeredWindowAttributes = user32.func('bool __stdcall SetLayeredWindowAttributes(uintptr_t h, uint32 key, uint8 alpha, uint32 flags)')
+const GWL_EXSTYLE = -20, WS_EX_LAYERED = 0x80000, WS_EX_TRANSPARENT = 0x20, LWA_ALPHA = 2
+function unghost(h) {
+  try {
+    SetLayeredWindowAttributes(h, 0, 255, LWA_ALPHA)
+    SetWindowLongPtrW(h, GWL_EXSTYLE, Number(GetWindowLongPtrW(h, GWL_EXSTYLE)) & ~(WS_EX_LAYERED | WS_EX_TRANSPARENT))
+  } catch {}
+}
+function showGhost(kind) {
+  windowsOf(kind).forEach((h) => {
+    try {
+      SetWindowLongPtrW(h, GWL_EXSTYLE, Number(GetWindowLongPtrW(h, GWL_EXSTYLE)) | WS_EX_LAYERED | WS_EX_TRANSPARENT)
+      SetLayeredWindowAttributes(h, 0, 0, LWA_ALPHA)
+    } catch {}
+    ShowWindow(h, SW_SHOWNA)
+  })
+}
+function setHidden(kind, hide) { windowsOf(kind).forEach((h) => { if (hide) ShowWindow(h, SW_HIDE); unghost(h); if (!hide) ShowWindow(h, SW_SHOWNA) }) }
 function setWindowsHidden(hide) { setHidden('all', hide) }
 
-module.exports = { isAutoHide, setAutoHide, anyVisible, setHidden, setWindowsHidden }
+module.exports = { isAutoHide, setAutoHide, anyVisible, setHidden, showGhost, setWindowsHidden }

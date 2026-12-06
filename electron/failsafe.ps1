@@ -16,12 +16,17 @@ public static class PrismFailsafe {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowW(string c, string t);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowExW(IntPtr p, IntPtr after, string c, string t);
   [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+  [DllImport("user32.dll")] static extern bool SetLayeredWindowAttributes(IntPtr h, uint key, byte alpha, uint flags);
+  [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetEx(IntPtr h, int i);
+  [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetEx(IntPtr h, int i, IntPtr v);
+  static void Unghost(IntPtr h) { if (h == IntPtr.Zero) return; SetLayeredWindowAttributes(h, 0, 255, 2); SetEx(h, -20, (IntPtr)(GetEx(h, -20).ToInt64() & ~(0x80000L | 0x20L))); }
   [DllImport("shell32.dll")] static extern UIntPtr SHAppBarMessage(uint msg, ref APPBARDATA d);
   public static void Show(bool autoHideOff) {
     IntPtr p = FindWindowW("Shell_TrayWnd", null);
+    Unghost(p); // PrismTB may have been killed while the taskbar was see-through
     if (p != IntPtr.Zero) ShowWindow(p, 8); // SW_SHOWNA: show without taking focus
     IntPtr h = IntPtr.Zero;
-    for (int i = 0; i < 8; i++) { h = FindWindowExW(IntPtr.Zero, h, "Shell_SecondaryTrayWnd", null); if (h == IntPtr.Zero) break; ShowWindow(h, 8); }
+    for (int i = 0; i < 8; i++) { h = FindWindowExW(IntPtr.Zero, h, "Shell_SecondaryTrayWnd", null); if (h == IntPtr.Zero) break; Unghost(h); ShowWindow(h, 8); }
     if (autoHideOff && p != IntPtr.Zero) {
       var d = new APPBARDATA(); d.cbSize = (uint)Marshal.SizeOf(typeof(APPBARDATA)); d.hWnd = p; d.edge = 3;
       d.lParam = (IntPtr)2; // ABS_ALWAYSONTOP only: auto-hide off, as it was before PrismTB
