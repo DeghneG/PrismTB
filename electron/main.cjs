@@ -823,7 +823,9 @@ app.whenReady().then(() => {
   // Win+A (quick settings) / Win+N (notification center) via synthesized key events.
   // Win+A (quick settings) / Win+N (notification center): pressed directly, no helper process.
   ipcMain.on('shell-key', (_e, which) => {
-    const key = { quick: 0x41, notifications: 0x4e }[which]
+    // Windows 10 keeps notifications in the Action Center (Win+A); Windows 11 moved them to Win+N.
+    const win11 = Number(os.release().split('.')[2]) >= 22000
+    const key = { quick: 0x41, notifications: win11 ? 0x4e : 0x41 }[which]
     if (key) pressWinKey(key)
   })
   ipcMain.handle('tray:chevron', () => tray.hasChevron())
