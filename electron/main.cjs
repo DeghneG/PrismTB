@@ -275,6 +275,9 @@ function createBarWindow(d) {
   w.setIgnoreMouseEvents(true, { forward: true })
   w.on('move', schedulePin)
   w.on('resize', schedulePin)
+  // The bar only ever shows its own page: no pop-up windows, no navigating away to anything else.
+  w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  w.webContents.on('will-navigate', (e) => e.preventDefault())
   w.on('blur', () => { if (!w.isDestroyed()) w.webContents.send('blur') })
   w.on('unresponsive', () => { if (selfHeal) { selfHeal.setHealth(false, 'window unresponsive'); setTimeout(() => selfHeal.checkBars('window unresponsive'), 3000) } })
   w.webContents.on('render-process-gone', () => { if (selfHeal) { selfHeal.setHealth(false, 'bar page gone'); setTimeout(() => selfHeal.rebuildBars('bar page gone'), 500) } })
@@ -795,7 +798,7 @@ app.whenReady().then(() => {
       go(); sceneTimers.push(setInterval(go, 4000))
     }
     if (id === 'work') {
-      const go = () => { try { if (clipHistory.add(clipboard.readText())) push('clip', clipHistory.list()) } catch { /* clipboard busy */ } }
+      const go = () => { try { if (clipHistory.add(clipboard.readText(), clipboard.availableFormats().includes('ExcludeClipboardContentFromMonitorProcessing'))) push('clip', clipHistory.list()) } catch { /* clipboard busy */ } }
       go(); sceneTimers.push(setInterval(go, 1500))
     }
   })

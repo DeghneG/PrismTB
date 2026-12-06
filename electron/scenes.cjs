@@ -38,20 +38,25 @@ async function readGpu() {
 async function readPing(host = '1.1.1.1') { return parsePing(await run('ping', ['-n', '1', '-w', '1500', host], 4000)) }
 
 // Clipboard history: newest first, no repeats, text only, trimmed. Lives in memory only.
-function createClipboardHistory({ max = 8, maxLen = 300 } = {}) {
+// Copied text can be a password. Never keep what looks like one, never keep what the copying program marked as
+// sensitive (password managers do), and forget everything after a few minutes.
+const looksSecret = (t) => !/\s/.test(t) && t.length >= 16 && /[a-z]/.test(t) && /[A-Z0-9]/.test(t) && /[0-9]/.test(t) && !/^(https?:|[a-z]:[\\/]|\/)/i.test(t)
+function createClipboardHistory({ max = 8, maxLen = 300, ttlMs = 5 * 60 * 1000, now = Date.now } = {}) {
   let items = []
+  const fresh = () => { const t = now(); items = items.filter((x) => t - x.at < ttlMs); return items }
   return {
-    add(text) {
+    add(text, sensitive = false) {
       const t = typeof text === 'string' ? text.trim() : ''
-      if (!t) return false
+      if (!t || sensitive || looksSecret(t)) return false
       const v = t.length > maxLen ? t.slice(0, maxLen) : t
-      if (items[0] === v) return false
-      items = [v, ...items.filter((x) => x !== v)].slice(0, max)
+      fresh()
+      if (items[0] && items[0].v === v) return false
+      items = [{ v, at: now() }, ...items.filter((x) => x.v !== v)].slice(0, max)
       return true
     },
-    list: () => items.slice(),
+    list: () => fresh().map((x) => x.v),
     clear() { items = [] },
   }
 }
 
-module.exports = { parseNvidia, parseTypeperf, parsePing, readGpu, readPing, createClipboardHistory }
+module.exports = { parseNvidia, parseTypeperf, parsePing, readGpu, readPing, createClipboardHistory, looksSecret }
