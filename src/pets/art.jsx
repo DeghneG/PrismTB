@@ -29,7 +29,7 @@ export function Prism({ w, h }) {
 export function Bully({ w, h }) {
   // Legs: back-far, back-near, front-far, front-near. data-ox/oy = the hip each swings from, data-ph = its stride phase.
   const leg = (x, y, fill, ph, paw) => (
-    <g key={x}><rect className="p-leg" data-ox={x + 5} data-oy="62" data-ph={ph} x={x} y="62" width="11" height="22" rx="5" fill={fill} /><ellipse cx={x + 5.5} cy="85" rx="7.5" ry="3.3" fill={paw} /></g>
+    <g key={x}><rect className="p-leg" data-ox={x + 5} data-oy="62" data-ph={ph} x={x} y="62" width="11" height="22" rx="5" fill={fill} /><rect x={x} y="73" width="11" height="11" rx="5" fill="#c98a55" /><ellipse cx={x + 5.5} cy="85" rx="7.5" ry="3.3" fill={paw} /></g>
   )
   return (
     <Svg w={w} h={h} box="0 0 130 100">
@@ -37,22 +37,22 @@ export function Bully({ w, h }) {
       <ellipse cx="62" cy="88" rx="48" ry="5" fill="#000" opacity=".3" />
       <g className="p-bob"><g className="p-body">
         <path className="p-tail" data-ox="24" data-oy="38" d="M24 40 C10 36 6 26 10 16 C12 24 18 30 28 34 Z" fill="#2a2c34" />
-        {leg(26, 0, '#2d2f37', 1, '#8b909a')}{leg(38, 0, '#25272e', -1, '#7d828d')}
+        {leg(26, 0, '#2d2f37', 1, '#d09a62')}{leg(38, 0, '#25272e', -1, '#b8854f')}
         <rect x="20" y="30" width="68" height="36" rx="17" fill="url(#pet-fur)" />
         <ellipse cx="86" cy="50" rx="15" ry="18" fill="url(#pet-fur)" />
         <ellipse cx="33" cy="52" rx="14" ry="16" fill="#3d404b" />
-        <ellipse cx="90" cy="58" rx="7" ry="10" fill="#7a808c" />
-        {leg(68, 0, '#2d2f37', -1, '#8b909a')}{leg(80, 0, '#35383f', 1, '#9a9fa9')}
+        <ellipse cx="90" cy="58" rx="8" ry="11" fill="#f3ece0" /><ellipse cx="82" cy="66" rx="6" ry="4.5" fill="#c98a55" />
+        {leg(68, 0, '#2d2f37', -1, '#d09a62')}{leg(80, 0, '#35383f', 1, '#d9a46c')}
         <rect x="82" y="36" width="9" height="14" rx="3" fill="#ff5d6c" /><circle cx="87" cy="52" r="2.6" fill="#ffd24d" />
         <g className="p-head" data-ox="86" data-oy="40">
           <rect x="84" y="12" width="34" height="32" rx="12" fill="url(#pet-fur)" />
-          <rect x="102" y="26" width="22" height="17" rx="8" fill="#7d828d" />
-          <path className="p-ear" data-ox="96" data-oy="16" d="M90 14 L102 8 L104 22 Z" fill="#1f2127" />
+          <rect x="102" y="26" width="22" height="17" rx="8" fill="#c98a55" />
+          <path className="p-ear" data-ox="96" data-oy="16" d="M90 14 L102 8 L104 22 Z" fill="#1f2127" /><path d="M94 15 L101 11 L102 19 Z" fill="#f0a0b0" />
           <ellipse cx="122" cy="29" rx="4" ry="3" fill="#0e0f12" />
           <path d="M106 38 Q114 42 122 38" stroke="#14151a" strokeWidth="2" fill="none" strokeLinecap="round" />
           <g className="p-eyeopen"><g className="p-eye"><circle cx="100" cy="26" r="3.6" fill="#f4f1ea" /><circle cx="101" cy="26.4" r="2" fill="#2a1a10" /></g></g>
           <path className="p-eyeclosed" d="M96.5 27 Q100 30 103.5 27" stroke="#0e0f12" strokeWidth="2" fill="none" strokeLinecap="round" opacity="0" />
-          <path d="M94 20 Q100 17 106 19" stroke="#15161b" strokeWidth="2" fill="none" strokeLinecap="round" />
+          <path d="M94 20 Q100 17 106 19" stroke="#15161b" strokeWidth="2" fill="none" strokeLinecap="round" /><ellipse cx="97" cy="19" rx="2.6" ry="1.6" fill="#c98a55" /><ellipse cx="108" cy="21" rx="2.4" ry="1.5" fill="#c98a55" />
         </g>
       </g></g>
       <g className="p-zzz" fill="#cfe3ff" fontFamily="Segoe UI, sans-serif" fontWeight="700">
@@ -149,21 +149,20 @@ export function Robot({ w, h }) {
 export function Poro({ w, h }) {
   return (
     <Svg w={w} h={h} box="0 0 100 94">
-      <defs><radialGradient id="pet-poro" cx=".42" cy=".35" r=".8"><stop offset="0" stopColor="#ffffff" /><stop offset=".7" stopColor="#eef4fb" /><stop offset="1" stopColor="#c6d6ea" /></radialGradient></defs>
-      <ellipse cx="50" cy="88" rx="30" ry="4" fill="#000" opacity=".25" />
+      <defs><radialGradient id="pet-poro" cx=".42" cy=".32" r=".85"><stop offset="0" stopColor="#f6fbff" /><stop offset=".65" stopColor="#dcebf6" /><stop offset="1" stopColor="#b4cde2" /></radialGradient></defs>
+      <ellipse cx="50" cy="89" rx="30" ry="4" fill="#000" opacity=".25" />
       <g className="p-bob"><g className="p-body">
-        <ellipse cx="36" cy="84" rx="9" ry="5" fill="#b98b5e" /><ellipse cx="64" cy="84" rx="9" ry="5" fill="#b98b5e" />
-        <path className="p-ear" data-ox="26" data-oy="26" d="M20 30 C14 16 20 6 30 8 C34 16 34 24 32 32 Z" fill="#b98b5e" /><path className="p-ear" data-ox="74" data-oy="26" d="M80 30 C86 16 80 6 70 8 C66 16 66 24 68 32 Z" fill="#b98b5e" />
+        <ellipse cx="34" cy="84" rx="9" ry="5.5" fill="#5f7691" /><ellipse cx="66" cy="84" rx="9" ry="5.5" fill="#5f7691" />
+        <g className="p-ear" data-ox="30" data-oy="22"><path d="M30 24 C14 24 10 8 22 5 C30 4 33 11 28 14" stroke="#9a6a2c" strokeWidth="8" fill="none" strokeLinecap="round" /><path d="M30 24 C14 24 10 8 22 5 C30 4 33 11 28 14" stroke="#d4a054" strokeWidth="3.4" fill="none" strokeLinecap="round" /></g>
+        <g className="p-ear" data-ox="70" data-oy="22"><path d="M70 24 C86 24 90 8 78 5 C70 4 67 11 72 14" stroke="#9a6a2c" strokeWidth="8" fill="none" strokeLinecap="round" /><path d="M70 24 C86 24 90 8 78 5 C70 4 67 11 72 14" stroke="#d4a054" strokeWidth="3.4" fill="none" strokeLinecap="round" /></g>
         <g fill="url(#pet-poro)">
-          <circle cx="50" cy="50" r="34" /><circle cx="22" cy="52" r="11" /><circle cx="78" cy="52" r="11" /><circle cx="30" cy="74" r="11" /><circle cx="70" cy="74" r="11" /><circle cx="50" cy="80" r="12" /><circle cx="32" cy="26" r="10" /><circle cx="68" cy="26" r="10" /><circle cx="50" cy="18" r="10" />
+          <circle cx="50" cy="50" r="35" /><circle cx="20" cy="54" r="11" /><circle cx="80" cy="54" r="11" /><circle cx="28" cy="76" r="11" /><circle cx="72" cy="76" r="11" /><circle cx="50" cy="81" r="12" /><circle cx="32" cy="24" r="10" /><circle cx="68" cy="24" r="10" /><circle cx="50" cy="17" r="10" />
         </g>
-        <path d="M44 14 C46 8 54 8 56 14 C52 12 48 12 44 14 Z" fill="#b98b5e" />
         <g className="p-face">
-          <g className="p-eyeopen"><g className="p-eye"><ellipse cx="36" cy="50" rx="8" ry="10" fill="#14161f" /><ellipse cx="64" cy="50" rx="8" ry="10" fill="#14161f" /><circle cx="39" cy="46" r="3" fill="#fff" /><circle cx="67" cy="46" r="3" fill="#fff" /><circle cx="34" cy="54" r="1.4" fill="#fff" opacity=".8" /><circle cx="62" cy="54" r="1.4" fill="#fff" opacity=".8" /></g></g>
-          <ellipse cx="50" cy="62" rx="4" ry="3" fill="#e58a98" />
-          <path d="M44 67 Q50 72 56 67" stroke="#3a2a30" strokeWidth="2" fill="none" strokeLinecap="round" />
-          <ellipse className="p-tongue" cx="50" cy="72" rx="3.4" ry="4" fill="#ff8fa6" opacity="0" />
-          <ellipse cx="23" cy="62" rx="5" ry="3" fill="#ff9fb4" opacity=".5" /><ellipse cx="77" cy="62" rx="5" ry="3" fill="#ff9fb4" opacity=".5" />
+          <g className="p-eyeopen"><g className="p-eye"><ellipse cx="39" cy="50" rx="6.5" ry="8" fill="#101827" /><ellipse cx="61" cy="50" rx="6.5" ry="8" fill="#101827" /><circle cx="41" cy="47" r="2.6" fill="#fff" /><circle cx="63" cy="47" r="2.6" fill="#fff" /><circle cx="37.5" cy="53" r="1.2" fill="#fff" opacity=".7" /><circle cx="59.5" cy="53" r="1.2" fill="#fff" opacity=".7" /></g></g>
+          <path d="M45 62 Q50 65 55 62" stroke="#3a4a60" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+          <g fill="#fbfdff"><circle cx="40" cy="70" r="7" /><circle cx="50" cy="73" r="8" /><circle cx="60" cy="70" r="7" /><circle cx="33" cy="66" r="5" /><circle cx="67" cy="66" r="5" /></g>
+          <ellipse className="p-tongue" cx="50" cy="75" rx="3.2" ry="3.8" fill="#ff8fa6" opacity="0" />
         </g>
       </g></g>
     </Svg>
