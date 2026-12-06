@@ -879,7 +879,7 @@ app.whenReady().then(() => {
         if ((seen && !vis) || (!seen && ticks > 4) || ticks > 40) { clearInterval(poll); finish() }
       }, 250)
     }
-    setTimeout(() => attempt(1), ready ? 0 : 160)
+    attempt(1) // measured: the flyout opens ~20 ms after the click even with the taskbar just un-hidden, so no waiting
   })
   ipcMain.on('take-focus', (e) => { const w = BrowserWindow.fromWebContents(e.sender); w?.focus(); w?.webContents.focus() })
 
