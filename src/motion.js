@@ -53,7 +53,7 @@ export function usePanelIn(ref) {
 export function useButtonFeel() {
   useEffect(() => {
     if (reduced()) return
-    const hit = (e) => { const t = e.target.closest && e.target.closest('button, .chip, .seg-btn'); return t && !t.closest('.dock') && !t.disabled ? t : null }
+    const hit = (e) => { const t = e.target.closest && e.target.closest('button, .chip, .seg-btn'); return t && !t.closest('.dock') && !t.classList.contains('static') && !t.disabled ? t : null }
     let held = null
     const down = (e) => { const t = hit(e); if (!t) return; held = t; gsap.to(t, { scale: 0.9, duration: 0.09, ease: 'power2.out', overwrite: 'auto' }) }
     const up = () => { if (!held) return; const t = held; held = null; gsap.to(t, { scale: 1, duration: 0.55, ease: 'elastic.out(1, 0.4)', overwrite: 'auto', clearProps: 'transform' }) }

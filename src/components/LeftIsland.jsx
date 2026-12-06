@@ -69,7 +69,7 @@ export default function LeftIsland({ stats, np, weather, hasCity, onSetup, show,
       {show.showWeather && (
         <>
       {weather && !weather.error ? (
-        <button className="chip" aria-label="Weather" onClick={onSetup}>
+        <button className="chip static" aria-label="Weather" tabIndex={-1}>
           <span><b>{weather.temp}°C</b><small>{weather.text}</small></span>
         </button>
       ) : (
@@ -81,7 +81,7 @@ export default function LeftIsland({ stats, np, weather, hasCity, onSetup, show,
       )}
       {show.showWeather && show.showSystem && <span className="sep tight" />}
       {show.showSystem && (
-      <button className="chip" aria-label="System monitor">
+      <button className="chip static" aria-label="System monitor" tabIndex={-1}>
         <Ring value={stats.cpu} label="CPU" />
         <Ring value={stats.ram} label="RAM" />
         <span><small>CPU {stats.cpu}%</small><small>RAM {stats.ram}%</small></span>
@@ -90,8 +90,8 @@ export default function LeftIsland({ stats, np, weather, hasCity, onSetup, show,
       {gaming && (
         <>
           <span className="sep tight" />
-          <button className="chip stat" aria-label={'GPU ' + (gaming.gpu ?? 'unknown')}><span><small>GPU</small><b>{gaming.gpu == null ? '--' : gaming.gpu + '%'}</b></span></button>
-          <button className={'chip stat ping' + (gaming.ping == null ? '' : gaming.ping > 120 ? ' bad' : gaming.ping > 60 ? ' meh' : ' good')} aria-label={'Net ' + (gaming.ping ?? 'unknown')} title="Round-trip time to the internet (Cloudflare), not the game server"><span><small>NET</small><b>{gaming.ping == null ? '--' : gaming.ping + ' ms'}</b></span></button>
+          <button className="chip stat static" tabIndex={-1} aria-label={'GPU ' + (gaming.gpu ?? 'unknown')}><span><small>GPU</small><b>{gaming.gpu == null ? '--' : gaming.gpu + '%'}</b></span></button>
+          <button tabIndex={-1} className={'chip static stat ping' + (gaming.ping == null ? '' : gaming.ping > 120 ? ' bad' : gaming.ping > 60 ? ' meh' : ' good')} aria-label={'Net ' + (gaming.ping ?? 'unknown')} title="Round-trip time to the internet (Cloudflare), not the game server"><span><small>NET</small><b>{gaming.ping == null ? '--' : gaming.ping + ' ms'}</b></span></button>
         </>
       )}
       {(show.showWeather || show.showSystem) && show.showMusic && <span className="sep tight" />}

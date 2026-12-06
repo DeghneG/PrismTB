@@ -39,17 +39,24 @@ function showOverflow(anchorXPhysical, area) {
   if (!btn) return false
   PostMessageW(btn, BM_CLICK, 0, 0)
   if (typeof anchorXPhysical === 'number' && area) {
-    setTimeout(() => {
+    // Move the flyout the moment it appears (every few ms), so it never shows at Windows' own spot and then jumps.
+    let tries = 0
+    const timer = setInterval(() => {
+      tries++
       try {
         const ov = FindWindowW('NotifyIconOverflowWindow', null)
-        if (!ov || !IsWindowVisible(ov)) return
-        const r = {}
-        GetWindowRect(ov, r)
-        const w = r.right - r.left, h = r.bottom - r.top
-        const x = Math.max(area.left, Math.min(area.right - w, Math.round(anchorXPhysical - w / 2)))
-        SetWindowPos(ov, 0, x, area.barTop - h, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE)
+        if (ov && IsWindowVisible(ov)) {
+          const r = {}
+          GetWindowRect(ov, r)
+          const w = r.right - r.left, h = r.bottom - r.top
+          const x = Math.max(area.left, Math.min(area.right - w, Math.round(anchorXPhysical - w / 2)))
+          const y = area.barTop - h
+          if (r.left !== x || r.top !== y) SetWindowPos(ov, 0, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE)
+          if (tries > 12 && r.left === x && r.top === y) clearInterval(timer)
+        }
       } catch {}
-    }, 220)
+      if (tries > 120) clearInterval(timer)
+    }, 8)
   }
   return true
 }
