@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SYS, APPS, buildDock, defaultPins, customPinId, exeName } from './data.js'
-import { useIntro, useEscape } from './motion.js'
+import { useIntro, useEscape, useButtonFeel } from './motion.js'
 import { applyLook } from './theme.js'
 import { useLive, useSettings, useWeather, useTray, useTimers, useScene, useGameStats, useGameSession, useClip } from './hooks.js'
 import { sceneLook, DEFAULT_WORK_PICKS, SCENES } from './scenes.js'
@@ -43,6 +43,7 @@ export default function App({ embedded = false, settings: extSettings, onSetting
   useEffect(() => { if (forcePanel !== undefined) setPanel(forcePanel) }, [forcePanel])
   const closePanel = useCallback(() => setPanel(null), [])
   useIntro(intro)
+  useButtonFeel()
   useEscape(closePanel)
   const toggle = (name) => setPanel((p) => (p === name ? null : name))
   const { tray: realTray, setVolume, setMute, setMicMute } = useTray(panel)

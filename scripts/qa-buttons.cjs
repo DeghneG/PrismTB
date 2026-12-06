@@ -316,7 +316,7 @@ app.whenReady().then(async () => {
     const c = await firstIcon()
     return a.includes('Notepad') && b.includes('Calculator') && c.includes('Excel')
   })
-  await test('Escape closes any panel', async () => { await openSearch(); await js(`esc()`); await wait(200); return !(await panelOpen('.launcher')) })
+  await test('Escape closes any panel', async () => { await openSearch(); await js(`esc()`); await wait(450); return !(await panelOpen('.launcher')) })
 
   // ---- dock: pin / unpin / reorder ----
   const rclick = (label) => js(`byLabel('${label}').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))`)
