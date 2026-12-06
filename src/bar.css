@@ -416,7 +416,7 @@ input { caret-color: var(--accent); }
 .pet-trail { position: absolute; width: 11px; height: 4px; border-radius: 50%; background: radial-gradient(ellipse at center, #fff 0%, #e4f2ff 55%, rgba(210,232,255,.0) 100%); box-shadow: 0 0 5px rgba(190,225,255,.8); pointer-events: none; z-index: 2; }
 @media (prefers-reduced-motion: reduce) { .pet-flake { display: none; } }
 [data-reduce-motion="true"] .pet-flake { display: none; }
-.pets { width: 330px; }
+.pets { position: absolute; right: 14px; bottom: 56px; width: 330px; padding: 14px; border-radius: 18px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
 .pet-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .pet-opt { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px 6px; border: 0; border-radius: 12px; background: rgba(127,127,127,.12); color: var(--fg); font: inherit; cursor: pointer; min-width: 0; }
 .pet-opt:hover { background: rgba(127,127,127,.24); }
