@@ -882,12 +882,20 @@ app.whenReady().then(() => {
   selfHeal.start()
   applyLogin()
   registerMicKeyFn()
+  // The Windows key opens PrismTB's Start menu (on the monitor the mouse is on) instead of Windows' own.
+  try {
+    require('./winkey.cjs').start(() => {
+      const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+      const w = barWindows.get(d.id) || [...barWindows.values()].find((b) => !b.isDestroyed())
+      if (w && !w.isDestroyed()) w.webContents.send('open-start')
+    }, () => settings.winStart !== false && !gameInFront && barWindows.size > 0 && selfHeal && selfHeal.isHealthy())
+  } catch (e) { timeline('Windows key hook failed: ' + e.message) }
   // Plugging a monitor in or out, or changing resolution, rebuilds the set of bars.
   let displayTimer = null
   const displaysChanged = () => { clearTimeout(displayTimer); displayTimer = setTimeout(() => { syncBars(); schedulePin() }, 300) }
   for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(ev, displaysChanged)
   app.on('before-quit', () => { appbar.release(); restoreTaskbar() })
-  app.on('will-quit', () => { appbar.release(); restoreTaskbar() })
+  app.on('will-quit', () => { try { require('./winkey.cjs').stop() } catch {} appbar.release(); restoreTaskbar() })
   process.on('exit', () => { appbar.release(); restoreTaskbar() })
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { appbar.release(); restoreTaskbar(); app.exit(0) })
 

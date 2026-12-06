@@ -71,6 +71,7 @@ contextBridge.exposeInMainWorld('prism', {
   shellKey: (w) => ipcRenderer.send('shell-key', w),
   onBlur: sub('blur'),
   onOpenSettings: sub('open-settings'),
+  onOpenStart: sub('open-start'),
   mediaKey: (k) => ipcRenderer.send('media:key', k),
   onStats: sub('stats'),
   onWindows: sub('windows'),

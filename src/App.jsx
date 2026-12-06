@@ -61,6 +61,7 @@ export default function App({ embedded = false, settings: extSettings, onSetting
   // Click outside (window loses focus) closes any open panel.
   useEffect(() => (panel ? window.prism?.onBlur(closePanel) : undefined), [panel, closePanel])
   useEffect(() => (embedded ? undefined : window.prism?.onOpenSettings(() => setPanel('settings'))), [embedded])
+  useEffect(() => (embedded ? undefined : window.prism?.onOpenStart?.(() => setPanel((p) => (p === 'start' ? null : 'start')))), [embedded]) // the Windows key
   useEffect(() => (embedded ? undefined : window.prism?.onToast?.((t) => say(t))), [embedded]) // messages from the main process ("Added ... to your games")
 
   useLayoutEffect(() => {
