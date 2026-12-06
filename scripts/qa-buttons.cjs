@@ -44,7 +44,7 @@ app.whenReady().then(async () => {
     await js(`esc()`); await wait(150)
   }
   const has = async (...needle) => js(`calls().some(c => ${JSON.stringify(needle)}.every((n, i) => JSON.stringify(c[i]) === JSON.stringify(n)))`)
-  const panelOpen = (sel) => js(`!!$('${sel}')`)
+  const panelOpen = (sel) => js(`!!document.querySelector('${sel}:not([data-leaving])')`)
 
   // ---- live data renders ----
   await test('left island shows CPU 42% / RAM 61%', async () => js(`document.body.innerText.includes('CPU 42%') && document.body.innerText.includes('RAM 61%')`))
