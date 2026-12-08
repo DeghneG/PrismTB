@@ -434,3 +434,6 @@ input { caret-color: var(--accent); }
 .bar-scope .pet-layer { position: absolute; }
 /* On screens narrower than a full-HD one the Gaming chips lose their words (the game's name, "Games") so the right island never reaches the dock. */
 @media (max-width: 1700px) { .chip.session small, .chip.games-btn b, .chip.work-btn b { display: none; } }
+
+/* a full-screen game is in front: nothing on the bar may animate */
+[data-quiet="true"] *, [data-quiet="true"] *::before, [data-quiet="true"] *::after { animation-play-state: paused !important; }

@@ -72,6 +72,7 @@ contextBridge.exposeInMainWorld('prism', {
   onBlur: sub('blur'),
   onOpenSettings: sub('open-settings'),
   onOpenStart: sub('open-start'),
+  onQuiet: sub('quiet'),
   mediaKey: (k) => ipcRenderer.send('media:key', k),
   onStats: sub('stats'),
   onWindows: sub('windows'),

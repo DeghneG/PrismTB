@@ -19,7 +19,7 @@ contextBridge.exposeInMainWorld('prism', {
   setSettings: (p) => { calls.push(['setSettings', p]); settings = { ...settings, ...p }; return Promise.resolve(settings) },
   searchCities: (q) => { calls.push(['searchCities', q]); const all = [{ name: 'Manila', region: 'Metro Manila', country: 'Philippines', lat: 14.6, lon: 121 }, { name: 'Manchester', region: 'England', country: 'United Kingdom', lat: 53.5, lon: -2.2 }, { name: 'Mandaluyong', region: 'Metro Manila', country: 'Philippines', lat: 14.58, lon: 121.03 }]; return Promise.resolve(all.filter((c) => c.name.toLowerCase().startsWith(String(q).toLowerCase()))) },
   getWeather: (c) => { calls.push(['getWeather', c]); return Promise.resolve({ temp: 28, text: 'Clear', city: c && c.name }) },
-  onOpenSettings: sub('open-settings'), onOpenStart: () => () => {},
+  onOpenSettings: sub('open-settings'), onOpenStart: () => () => {}, onQuiet: () => () => {},
   mediaKey: rec('mediaKey'),
   update: { get: () => Promise.resolve({ status: 'current', version: '0.1.0', next: null, percent: 0, error: null }), check: rec('updateCheck', Promise.resolve({ status: 'checking' })), install: rec('updateInstall'), onChange: sub('update') },
   focus: rec('focus'), closeWindow: rec('closeWindow'), discordToggle: rec('discordToggle'), launch: rec('launch'), quit: rec('quit'),

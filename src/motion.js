@@ -9,6 +9,30 @@ const reduced = () => {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
+// The bar's idle motion (a pet breathing, blinking, walking) runs at 30 frames a second, which halves what it costs and
+// looks the same on something that small. Anything bigger (a panel opening, a button press) runs at the full 60 for a
+// moment, then it drops back. While a full-screen game is in front, all of it stops.
+const CALM_FPS = 30
+let calmTimer = 0, calmOn = false // only the real bar runs calm; the website's sample bar and film stay at full speed
+export function calm() { if (calmOn) gsap.ticker.fps(CALM_FPS) }
+export function burst(ms = 900) {
+  if (!calmOn) return
+  gsap.ticker.fps(60)
+  clearTimeout(calmTimer)
+  calmTimer = setTimeout(calm, ms)
+}
+export function useQuiet(enabled = true) {
+  useEffect(() => {
+    if (!enabled) return undefined
+    calmOn = true; calm()
+    const off = window.prism?.onQuiet?.((on) => {
+      document.documentElement.dataset.quiet = on ? 'true' : 'false'
+      if (on) gsap.ticker.sleep(); else gsap.ticker.wake()
+    })
+    return () => { if (off) off(); calmOn = false; gsap.ticker.fps(60) }
+  }, [enabled])
+}
+
 // One authored moment: islands rise in, then the dock slots settle in a quick wave.
 export function useIntro(enabled = true) {
   useLayoutEffect(() => {
@@ -33,6 +57,7 @@ export function usePanelIn(ref) {
     const kids = [...el.children]
     const rows = kids.length > 2 ? kids : [...el.querySelectorAll('.pet-opt, .mx-row, .qtile, .qrow, .seg-btn')]
     const rise = rows.slice(0, 14)
+    burst()
     const tl = gsap.timeline()
     tl.from(el, { y: 20, scale: 0.9, autoAlpha: 0, transformOrigin: origin, duration: 0.5, ease: 'back.out(1.5)', clearProps: 'transform,opacity,visibility,transformOrigin' }, 0)
     if (rise.length) tl.from(rise, { y: 10, autoAlpha: 0, duration: 0.35, ease: 'power3.out', stagger: Math.min(0.03, 0.3 / rise.length), clearProps: 'transform,opacity,visibility' }, 0.1)
@@ -55,7 +80,7 @@ export function useButtonFeel() {
     if (reduced()) return
     const hit = (e) => { const t = e.target.closest && e.target.closest('button, .chip, .seg-btn'); return t && !t.closest('.dock') && !t.classList.contains('static') && !t.disabled ? t : null }
     let held = null
-    const down = (e) => { const t = hit(e); if (!t) return; held = t; gsap.to(t, { scale: 0.9, duration: 0.09, ease: 'power2.out', overwrite: 'auto' }) }
+    const down = (e) => { const t = hit(e); if (!t) return; held = t; burst(700); gsap.to(t, { scale: 0.9, duration: 0.09, ease: 'power2.out', overwrite: 'auto' }) }
     const up = () => { if (!held) return; const t = held; held = null; gsap.to(t, { scale: 1, duration: 0.55, ease: 'elastic.out(1, 0.4)', overwrite: 'auto', clearProps: 'transform' }) }
     document.addEventListener('pointerdown', down, true)
     document.addEventListener('pointerup', up, true)

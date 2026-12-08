@@ -88,7 +88,7 @@ function applyGameFront(rect) {
     any = any || covered
     if (!!w.__covered === covered) continue
     w.__covered = covered
-    try { w.setOpacity(covered ? 0 : 1); w.setFocusable(!covered); if (covered) w.setIgnoreMouseEvents(true) } catch { /* window going away */ }
+    try { w.webContents.send('quiet', covered); w.setOpacity(covered ? 0 : 1); w.setFocusable(!covered); if (covered) w.setIgnoreMouseEvents(true) } catch { /* window going away */ }
   }
   gameInFront = any
 }
