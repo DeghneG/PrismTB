@@ -30,6 +30,8 @@ const os = require('os')
 app.setPath('userData', path.join(app.getPath('appData'), 'prismtb'))
 // Files inside the .asar archive can't be read by other programs (PowerShell); packaged builds unpack them beside it.
 const unpacked = (p) => p.replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`)
+// The small compiled helpers (electron/helpers/*.cs); null when they were not built, and PrismTB falls back to PowerShell.
+const helperExe = (name) => { const p = unpacked(path.join(__dirname, 'helpers', 'bin', name)); return fs.existsSync(p) ? p : null }
 const { execFile, spawn } = require('child_process')
 
 // One full-width transparent window along the bottom; empty areas are click-through.
@@ -523,7 +525,7 @@ if (gotLock) timeline('launched' + (SOFTWARE ? ' in software drawing mode' : '')
 // It lives outside PrismTB on purpose: a frozen or killed PrismTB can't restore anything itself.
 if (gotLock) {
   try {
-    const p = startFailsafe({ script: unpacked(path.join(__dirname, 'failsafe.ps1')), parentPid: process.pid, heartbeat: heartbeatFile(), settings: settingsFile(), log: healLog() })
+    const p = startFailsafe({ exe: helperExe('failsafe.exe'), script: unpacked(path.join(__dirname, 'failsafe.ps1')), parentPid: process.pid, heartbeat: heartbeatFile(), settings: settingsFile(), log: healLog() })
     p.on('error', () => timeline('failsafe helper could not start'))
   } catch (e) { timeline('failsafe helper could not start: ' + e.message) }
 }
@@ -689,7 +691,7 @@ app.whenReady().then(() => {
   // ----- system tray: volume, network, shell flyouts -----
   // Volume, microphone and the per-app mixer go through one helper process (audio.cjs) that stays up while PrismTB runs:
   // the microphone button has to follow changes made elsewhere (a headset button, Windows' privacy switch).
-  const audio = createAudio({ script: unpacked(path.join(__dirname, 'audio-host.ps1')) })
+  const audio = createAudio({ exe: helperExe('audio-host.exe'), script: unpacked(path.join(__dirname, 'audio-host.ps1')) })
   app.on('before-quit', () => audio.stop())
   ipcMain.handle('battery:present', () => new Promise((resolve) => {
     execFile('powershell.exe', ['-NoProfile', '-Command', '(Get-CimInstance Win32_Battery | Measure-Object).Count'],

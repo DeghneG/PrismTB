@@ -8,13 +8,13 @@
 // own, and isn't PrismTB's child (Task Manager's "End task" on PrismTB doesn't take it along).
 const { spawn } = require('child_process')
 
-function startFailsafe({ script, parentPid, heartbeat, settings, log, staleSec, dryRun }) {
-  const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-ParentPid', String(parentPid),
+function startFailsafe({ script, exe, parentPid, heartbeat, settings, log, staleSec, dryRun }) {
+  const args = [...(exe ? [] : ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script]), '-ParentPid', String(parentPid),
     '-Heartbeat', heartbeat, '-Settings', settings, '-Log', log]
   if (staleSec) args.push('-StaleSec', String(staleSec))
   if (dryRun) args.push('-DryRun')
   const argLine = args.map((a) => '"' + String(a).replace(/"/g, '') + '"').join(' ').replace(/'/g, "''")
-  const launcher = "Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList '" + argLine + "'"
+  const launcher = "Start-Process -FilePath '" + (exe || 'powershell.exe').replace(/'/g, "''") + "' -WindowStyle Hidden -ArgumentList '" + argLine + "'"
   const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(launcher, 'utf16le').toString('base64')],
     { stdio: 'ignore', windowsHide: true })
   p.unref()

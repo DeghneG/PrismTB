@@ -6,6 +6,8 @@ const path = require('path')
 const { spawn, execFileSync } = require('child_process')
 
 const SCRIPT = path.join(__dirname, '..', 'electron', 'failsafe.ps1')
+const EXE = path.join(__dirname, '..', 'electron', 'helpers', 'bin', 'failsafe.exe')
+const USE_EXE = fs.existsSync(EXE) && !process.argv.includes('--ps1')
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-failsafe-'))
 const results = []
 const test = async (name, fn) => { try { results.push([name, (await fn()) === false ? 'FAIL' : 'PASS']) } catch (e) { results.push([name, 'FAIL ' + String(e.message || e).slice(0, 90)]) } }
@@ -18,7 +20,7 @@ function helper(parentPid, name, extra = []) {
   const log = path.join(dir, name + '.log'), hb = path.join(dir, name + '.hb')
   const settings = path.join(dir, name + '.json')
   fs.writeFileSync(settings, JSON.stringify({ taskbarRestoreTo: false }))
-  const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', SCRIPT, '-ParentPid', String(parentPid),
+  const p = spawn(USE_EXE ? EXE : 'powershell.exe', [...(USE_EXE ? [] : ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', SCRIPT]), '-ParentPid', String(parentPid),
     '-Heartbeat', hb, '-Settings', settings, '-Log', log, '-StaleSec', '2', '-DryRun', ...extra], { stdio: 'ignore', windowsHide: true })
   let exited = false
   p.on('exit', () => { exited = true })
@@ -76,7 +78,7 @@ async function until(fn, ms) { const t = Date.now(); while (Date.now() - t < ms)
     // a stand-in PrismTB that starts the helper with the app's own code, then gets killed
     const log = path.join(dir, 'real.log')
     const code = "const { startFailsafe } = require(" + JSON.stringify(path.join(__dirname, '..', 'electron', 'failsafe.cjs')) + ");" +
-      "startFailsafe({ script: " + JSON.stringify(SCRIPT) + ", parentPid: process.pid, heartbeat: " + JSON.stringify(path.join(dir, 'real.hb')) + ", settings: " + JSON.stringify(path.join(dir, 'main.json')) + ", log: " + JSON.stringify(log) + ", staleSec: 2, dryRun: true });" +
+      "startFailsafe({ script: " + JSON.stringify(SCRIPT) + ", exe: " + JSON.stringify(USE_EXE ? EXE : null) + ", parentPid: process.pid, heartbeat: " + JSON.stringify(path.join(dir, 'real.hb')) + ", settings: " + JSON.stringify(path.join(dir, 'main.json')) + ", log: " + JSON.stringify(log) + ", staleSec: 2, dryRun: true });" +
       "setInterval(() => require('fs').writeFileSync(" + JSON.stringify(path.join(dir, 'real.hb')) + ", '1'), 500)"
     const app = spawn(process.execPath, ['-e', code], { stdio: 'ignore' })
     const watching = await until(() => read(log).includes('watching'), 15000)

@@ -17,7 +17,10 @@ function createAudio(opts) {
     try { h && h.kill() } catch { /* already gone */ }
   }
   const start = () => {
-    const child = spawnFn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', opts.script, ...(opts.args || [])], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] })
+    // opts.exe is the small compiled helper (about a fifth of the memory); opts.script is the PowerShell version, kept as a fallback
+    const child = opts.exe
+      ? spawnFn(opts.exe, opts.args || [], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] })
+      : spawnFn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', opts.script, ...(opts.args || [])], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] })
     let buf = ''
     child.stdout.setEncoding('utf8')
     child.stdout.on('data', (d) => {

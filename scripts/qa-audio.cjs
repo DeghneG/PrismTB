@@ -7,9 +7,11 @@ const { createAudio } = require('../electron/audio.cjs')
 const { comboToAccelerator: acc } = require('../electron/hotkey.cjs')
 
 const SCRIPT = path.join(__dirname, '..', 'electron', 'audio-host.ps1')
+const EXE = path.join(__dirname, '..', 'electron', 'helpers', 'bin', 'audio-host.exe')
+const USE_EXE = require('fs').existsSync(EXE) && !process.argv.includes('--ps1')
 const results = []
 const test = async (name, fn) => { try { results.push([name, (await fn()) === false ? 'FAIL' : 'PASS']) } catch (e) { results.push([name, 'FAIL ' + String(e.message || e).slice(0, 90)]) } }
-const fake = (o = {}) => createAudio({ script: SCRIPT, args: ['-Fake'], ...o })
+const fake = (o = {}) => createAudio({ ...(USE_EXE ? { exe: EXE } : { script: SCRIPT }), args: ['-Fake'], ...o })
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
 ;(async () => {
