@@ -9,6 +9,7 @@ import './site.css'
 import { SITE, releaseUrl, latestUrl } from './site.config.js'
 import Stage from './Stage.jsx'
 import Promo from './Promo.jsx'
+import Install from './Install.jsx'
 import Faq from './Faq.jsx'
 import { setupHeadlineReveals, setupSpectrumBar, setupSmoothScroll, setupFooterWordmark } from './reveals.js'
 import { PrismInterlude } from './Interludes.jsx'
@@ -213,7 +214,7 @@ export default function Site() {
         <PrismInterlude />
 
         {/* ---------- the film ---------- */}
-        <section id="film" className="s-section s-film-sec" aria-label="See PrismTB in action">
+        <section id="film" className="s-section" aria-label="See PrismTB in action">
           <div className="s-center"><h2>See it in 30 seconds.</h2></div>
           <Promo />
         </section>
@@ -353,6 +354,9 @@ export default function Site() {
           </div>
           <p className="s-smart"><b>SmartScreen warning?</b> Choose <b>More info</b>, then <b>Run anyway</b>. That is expected for an unsigned app, and you can read every line on GitHub first.</p>
         </section>
+
+        {/* ---------- how to install ---------- */}
+        <Install />
 
         {/* ---------- faq ---------- */}
         <Faq />
