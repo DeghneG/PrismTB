@@ -148,7 +148,7 @@ function CityPicker({ settings, update }) {
 }
 
 // Updates come from GitHub Releases. The Setup build downloads them quietly and installs on restart.
-function UpdateRow() {
+function useUpdate() {
   const [st, setSt] = useState(null)
   useEffect(() => {
     const u = window.prism?.update
@@ -158,6 +158,24 @@ function UpdateRow() {
     const off = u.onChange(setSt)
     return () => { dead = true; off?.() }
   }, [])
+  return st
+}
+
+// A notice at the top of Settings while a newer version is on its way or ready.
+function UpdateBanner() {
+  const st = useUpdate()
+  if (!st || (st.status !== 'downloading' && st.status !== 'ready')) return null
+  const ready = st.status === 'ready'
+  return (
+    <div className="row update-banner" role="status">
+      <span>{ready ? 'PrismTB ' + (st.next || 'update') + ' is ready.' : 'New version ' + (st.next || '') + ' downloading (' + st.percent + '%)...'}</span>
+      {ready && <button className="seg-btn" onClick={() => window.prism.update.install()}>Restart to update</button>}
+    </div>
+  )
+}
+
+function UpdateRow() {
+  const st = useUpdate()
   if (!st) return null
   const text = {
     unsupported: 'Version ' + st.version + '. Updates are for the installed (Setup) version.',
@@ -195,6 +213,8 @@ export default function SettingsPanel({ settings, update, onClose, onResetDock, 
         <b>{embedded ? 'Try the looks' : 'PrismTB settings'}</b>
         <button className="chip close" aria-label="Close" onClick={onClose}><Close /></button>
       </div>
+
+      {!embedded && window.prism && <UpdateBanner />}
 
       {!embedded && window.prism && (
         <div className="row off-row">

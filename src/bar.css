@@ -437,3 +437,4 @@ input { caret-color: var(--accent); }
 
 /* a full-screen game is in front: nothing on the bar may animate */
 [data-quiet="true"] *, [data-quiet="true"] *::before, [data-quiet="true"] *::after { animation-play-state: paused !important; }
+.update-banner { background: color-mix(in srgb, var(--accent, #7cc4ff) 18%, transparent); border: 1px solid color-mix(in srgb, var(--accent, #7cc4ff) 45%, transparent); border-radius: 10px; padding: 7px 10px; font-size: 12px; }
