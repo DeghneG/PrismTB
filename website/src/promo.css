@@ -1,0 +1,5 @@
+/* ---------- the film ---------- */
+.s-film-sec { padding-block: clamp(56px, 8vw, 110px); }
+.s-promo { margin: 0; }
+.s-promo video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 22px; background: #0b1020; box-shadow: 0 40px 90px -28px rgba(0, 0, 0, .85), inset 0 0 0 1px rgba(255, 255, 255, .12); }
+.s-promo video:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }

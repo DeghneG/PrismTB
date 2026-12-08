@@ -1,0 +1,6 @@
+node_modules/
+bin/
+out/
+footage/
+promo/.hyperframes/
+promo/.media/audio/
