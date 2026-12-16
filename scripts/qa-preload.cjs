@@ -26,7 +26,7 @@ contextBridge.exposeInMainWorld('prism', {
   launchPin: rec('launchPin'), resolveApp: (lnk) => { calls.push(['resolveApp', lnk]); return Promise.resolve({ target: 'C:/fake/' + String(lnk).split('/').pop().replace('.lnk', '.exe') }) },
   exeIcon: () => Promise.resolve('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" rx="6" fill="%23e11"/></svg>'),
   listApps: () => Promise.resolve(apps), appIcon: (p) => Promise.resolve('data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><title>' + p + '</title></svg>')),
-  openApp: rec('openApp'), webSearch: rec('webSearch'), power: rec('power'), takeFocus: rec('takeFocus'),
+  openApp: rec('openApp'), webSearch: rec('webSearch'), power: rec('power'), takeFocus: rec('takeFocus'), startReady: () => Promise.resolve(''),
   hasTrayChevron: () => Promise.resolve(true), showHiddenIcons: rec('showHiddenIcons'), primeHiddenIcons: () => {},
   getThumbs: () => Promise.resolve({}), hasBattery: () => Promise.resolve(false),
   getAudio: () => Promise.resolve({ volume: 40, muted: false, micPresent: true, micMuted: false }),

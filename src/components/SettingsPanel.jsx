@@ -300,7 +300,7 @@ export default function SettingsPanel({ settings, update, onClose, onResetDock, 
 
       <div className="group-title">System</div>
       <Choice label="Start with Windows" value={!!settings.startAtLogin} options={onOff} onChange={(v) => update({ startAtLogin: v })} />
-      <Choice label="Hide over full-screen apps" value={!!settings.hideInFullscreen} options={onOff} onChange={(v) => update({ hideInFullscreen: v })} />
+      <Choice label="Show over full-screen apps" value={!!settings.overFullscreen} options={onOff} onChange={(v) => update({ overFullscreen: v })} />
       <Choice label="Windows key opens PrismTB" value={settings.winStart !== false} options={onOff} onChange={(v) => update({ winStart: v })} />
       <Choice label="Show bar on" value={settings.bars || 'all'} options={[['all', 'All monitors'], ['primary', 'Main only']]} onChange={(v) => update({ bars: v })} />
       <Choice label="Reserve screen space" value={!!settings.reserveSpace} options={onOff} onChange={(v) => update({ reserveSpace: v })} />

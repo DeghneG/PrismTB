@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('prism', {
   webSearch: (q) => ipcRenderer.send('web-search', q),
   power: (a) => ipcRenderer.send('power', a),
   takeFocus: () => ipcRenderer.send('take-focus'),
+  startReady: () => ipcRenderer.invoke('start-ready'), // text typed right after the Windows key, held back until the search box is ready
   getThumbs: (ids) => ipcRenderer.invoke('thumbs', ids),
   hasTrayChevron: () => ipcRenderer.invoke('tray:chevron'),
   showHiddenIcons: (x) => ipcRenderer.send('tray:overflow', x),

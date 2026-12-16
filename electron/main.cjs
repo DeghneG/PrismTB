@@ -886,6 +886,7 @@ app.whenReady().then(() => {
     try { const b = w.getNativeWindowHandle(); focusWindow(Number(b.length >= 8 ? b.readBigUInt64LE(0) : b.readUInt32LE(0))) } catch { /* fall through to the plain call */ }
     w.focus(); w.webContents.focus()
   }
+  ipcMain.handle('start-ready', () => { try { return require('./winkey.cjs').endCapture() } catch { return '' } })
   ipcMain.on('take-focus', (e) => grabFocus(BrowserWindow.fromWebContents(e.sender)))
 
   timeline('ready')
@@ -895,7 +896,7 @@ app.whenReady().then(() => {
   timeline('bars created')
   selfHeal.start()
   applyLogin()
-  setInterval(() => applyGameFront(settings.hideInFullscreen ? require('./fullscreen.cjs').fullscreenForeground([process.pid]) : null), 400)
+  setInterval(() => applyGameFront(settings.overFullscreen ? null : require('./fullscreen.cjs').fullscreenForeground([process.pid])), 400)
   registerMicKeyFn()
   // The Windows key opens PrismTB's Start menu (on the monitor the mouse is on) instead of Windows' own.
   try {

@@ -52,6 +52,7 @@ export default function App({ embedded = false, settings: extSettings, onSetting
   const clock = useTimers()
   const gameStats = useGameStats(scene === 'gaming')
   const clip = useClip(scene === 'work')
+  const [typed, setTyped] = useState('') // what was typed right after the Windows key, before the search box had focus
   const session = useGameSession(scene === 'gaming')
   // Entering Work asks what you want in front of you; leaving a scene closes that scene's panels.
   useEffect(() => {
@@ -62,7 +63,7 @@ export default function App({ embedded = false, settings: extSettings, onSetting
   // Click outside (window loses focus) closes any open panel.
   useEffect(() => (panel ? window.prism?.onBlur(closePanel) : undefined), [panel, closePanel])
   useEffect(() => (embedded ? undefined : window.prism?.onOpenSettings(() => setPanel('settings'))), [embedded])
-  useEffect(() => (embedded ? undefined : window.prism?.onOpenStart?.(() => setPanel((p) => (p === 'start' ? null : 'start')))), [embedded]) // the Windows key
+  useEffect(() => (embedded ? undefined : window.prism?.onOpenStart?.(() => { (window.prism.startReady?.() || Promise.resolve('')).then((t) => { setTyped(t || ''); setPanel((p) => (p === 'start' ? null : 'start')) }) })), [embedded]) // the Windows key
   useEffect(() => (embedded ? undefined : window.prism?.onToast?.((t) => say(t))), [embedded]) // messages from the main process ("Added ... to your games")
 
   useLayoutEffect(() => {
@@ -175,7 +176,7 @@ export default function App({ embedded = false, settings: extSettings, onSetting
       {panel === 'games' && <GamesPanel onClose={closePanel} />}
       {panel === 'quick' && <QuickPanel tray={tray} setVolume={setVolume} setMute={setMute} />}
       {panel === 'calendar' && <CalendarPanel />}
-      {(panel === 'start' || panel === 'search') && <Launcher key={panel + (forceQuery || '')} embedded={embedded} mode={panel} onClose={closePanel} onPin={onPinApp} initialQuery={forceQuery || ''} />}
+      {(panel === 'start' || panel === 'search') && <Launcher key={panel + (forceQuery || typed)} embedded={embedded} mode={panel} onClose={closePanel} onPin={onPinApp} initialQuery={forceQuery || typed} />}
       {toast && <div className="toast panel" role="status">{toast}</div>}
     </>
   )
