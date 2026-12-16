@@ -60,6 +60,7 @@ export default function Launcher({ mode, onClose, onPin, embedded = false, initi
     if (window.prism) window.prism.listApps().then(setApps)
     else setApps(DEMO_APPS)
     window.prism?.takeFocus()
+    input.current?.focus()
     setTimeout(() => input.current?.focus(), 30)
   }, [])
   useEffect(() => { input.current?.focus() }, [mode])

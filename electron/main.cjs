@@ -880,7 +880,13 @@ app.whenReady().then(() => {
     }
     attempt(1) // measured: the flyout opens ~20 ms after the click even with the taskbar just un-hidden, so no waiting
   })
-  ipcMain.on('take-focus', (e) => { const w = BrowserWindow.fromWebContents(e.sender); w?.focus(); w?.webContents.focus() })
+  // Windows' foreground lock refuses a plain focus(), so the Start menu would open without a caret and typed keys were lost.
+  const grabFocus = (w) => {
+    if (!w || w.isDestroyed()) return
+    try { const b = w.getNativeWindowHandle(); focusWindow(Number(b.length >= 8 ? b.readBigUInt64LE(0) : b.readUInt32LE(0))) } catch { /* fall through to the plain call */ }
+    w.focus(); w.webContents.focus()
+  }
+  ipcMain.on('take-focus', (e) => grabFocus(BrowserWindow.fromWebContents(e.sender)))
 
   timeline('ready')
   restoreTaskbar() // repair a previous unclean exit before doing anything else
@@ -889,14 +895,14 @@ app.whenReady().then(() => {
   timeline('bars created')
   selfHeal.start()
   applyLogin()
-  setInterval(() => applyGameFront(require('./fullscreen.cjs').fullscreenForeground([process.pid])), 400)
+  setInterval(() => applyGameFront(settings.hideInFullscreen ? require('./fullscreen.cjs').fullscreenForeground([process.pid]) : null), 400)
   registerMicKeyFn()
   // The Windows key opens PrismTB's Start menu (on the monitor the mouse is on) instead of Windows' own.
   try {
     require('./winkey.cjs').start(() => {
       const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
       const w = barWindows.get(d.id) || [...barWindows.values()].find((b) => !b.isDestroyed())
-      if (w && !w.isDestroyed()) w.webContents.send('open-start')
+      if (w && !w.isDestroyed()) { grabFocus(w); w.webContents.send('open-start') }
     }, () => settings.winStart !== false && !gameInFront && barWindows.size > 0 && selfHeal && selfHeal.isHealthy())
   } catch (e) { timeline('Windows key hook failed: ' + e.message) }
   // Plugging a monitor in or out, or changing resolution, rebuilds the set of bars.

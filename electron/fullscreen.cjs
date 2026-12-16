@@ -34,7 +34,7 @@ const DWMWA_CLOAKED = 14
 const PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 
 // The desktop itself and the shell are full-screen windows too: never list them.
-const SHELL_CLASSES = new Set(['Progman', 'WorkerW', 'Shell_TrayWnd', 'Shell_SecondaryTrayWnd', 'XamlExplorerHostIslandWindow'])
+const SHELL_CLASSES = new Set(['Progman', 'WorkerW', 'Shell_TrayWnd', 'Shell_SecondaryTrayWnd', 'XamlExplorerHostIslandWindow', 'MultitaskingViewFrame', 'ForegroundStaging', 'TaskSwitcherWnd', 'Windows.UI.Core.CoreWindow'])
 
 // Windows some games and input methods create that cover the screen but are not the game itself.
 const HELPER_TITLES = /^(D3DProxyWindow|Default IME|MSCTFIME UI|GDI\+ Window)/i
