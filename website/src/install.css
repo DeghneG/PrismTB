@@ -25,6 +25,8 @@
 .inst-steps code { padding: 2px 8px; border-radius: 8px; background: rgba(255, 255, 255, .08); font: 15px ui-monospace, 'Cascadia Mono', Consolas, monospace; color: #fff; overflow-wrap: anywhere; }
 .inst-undo { margin: 24px 0 0 !important; font-size: 16px !important; color: var(--ink-mute) !important; max-width: 44em !important; }
 .inst-undo b { color: #fff; font-weight: 600; }
+.inst-undo a { color: #fff; text-underline-offset: 3px; }
+.inst-undo code { padding: 2px 8px; border-radius: 8px; background: rgba(255, 255, 255, .08); font: 14px ui-monospace, 'Cascadia Mono', Consolas, monospace; color: #fff; }
 
 /* the practice SmartScreen dialog */
 .inst-ss { margin: 22px 0 0; max-width: 520px; }

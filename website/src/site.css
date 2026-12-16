@@ -117,6 +117,9 @@ main p + p { margin-top: 14px; }
 .s-try-looks button { height: 36px; padding: 0 16px; border-radius: 999px; background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px var(--line); font-size: 15px; color: var(--ink-dim); }
 .s-try-looks button:hover { background: rgba(255, 255, 255, .15); color: #fff; }
 .s-try-looks button.on { background: var(--accent); color: #0b1020; font-weight: 600; box-shadow: none; transition: background-color .4s; }
+.s-fs { margin-top: 14px; display: inline-flex; align-items: baseline; gap: 12px; padding: 4px 0; font-size: 15px; font-weight: 600; color: #fff; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 5px; text-align: left; transition: text-decoration-color .2s; }
+.s-fs:hover { text-decoration-color: var(--accent); }
+.s-fs span { font-weight: 400; color: var(--ink-mute); text-decoration: none; }
 .s-phone-note { display: none; }
 
 /* ---------- sections ---------- */
@@ -274,6 +277,7 @@ main p + p { margin-top: 14px; }
   .s-btn { height: 50px; padding: 0 20px; font-size: 17px; }
   .s-fine { margin-top: 14px !important; }
   .s-try-looks { margin-top: 22px; }
+  .s-fs { display: none; } /* a phone has no taskbar to hide */
   .s-phone-note { display: block; margin-top: 16px !important; font-size: 15px !important; color: var(--ink-mute) !important; }
   .bar-host .dock > .group:first-child, .bar-host .dock > .sep:nth-child(2) { display: none; }
   .s-hint { display: none; }

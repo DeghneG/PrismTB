@@ -55,7 +55,7 @@ export default function Install() {
       <div className="inst">
         <div className="inst-side">
           <h2>How to install.</h2>
-          <p className="inst-lead">About a minute, no account. Pick the file that suits you.</p>
+          <p className="inst-lead">About a minute. No account.</p>
 
           <div className="inst-pick" role="radiogroup" aria-label="Which file">
             {Object.entries(WAYS).map(([key, v]) => (
@@ -79,7 +79,7 @@ export default function Install() {
               <span className="inst-n" aria-hidden="true">1</span>
               <div>
                 <h3>Download {way === 'installer' ? 'the installer' : 'the portable file'}</h3>
-                <p>Use the button on the left. Your browser may ask you to confirm a file it does not see often: choose Keep.</p>
+                <p>Use the button on the left. If your browser asks about an uncommon file, choose Keep.</p>
               </div>
             </li>
             {way === 'installer' ? (
@@ -87,7 +87,7 @@ export default function Install() {
                 <span className="inst-n" aria-hidden="true">2</span>
                 <div>
                   <h3>Open it</h3>
-                  <p>Double-click <code>{w.file}</code> in your Downloads folder. It installs for your user only, so it asks for no admin rights. Choose a folder, or keep the one it suggests.</p>
+                  <p>Double-click <code>{w.file}</code>. It installs for your user only, so it needs no admin rights.</p>
                 </div>
               </li>
             ) : (
@@ -95,7 +95,7 @@ export default function Install() {
                 <span className="inst-n" aria-hidden="true">2</span>
                 <div>
                   <h3>Put it where you like</h3>
-                  <p>Move <code>{w.file}</code> to any folder, then double-click it. Nothing is installed and nothing needs admin rights.</p>
+                  <p>Move <code>{w.file}</code> to any folder and double-click it. Nothing is installed.</p>
                 </div>
               </li>
             )}
@@ -103,7 +103,7 @@ export default function Install() {
               <span className="inst-n" aria-hidden="true">3</span>
               <div>
                 <h3>Click through the SmartScreen warning</h3>
-                <p>The file is unsigned until a code-signing certificate exists, so Windows warns about an unknown publisher. That is expected. Choose <b>More info</b>, then <b>Run anyway</b>.</p>
+                <p>The file is unsigned, so Windows warns about an unknown publisher. Choose <b>More info</b>, then <b>Run anyway</b>.</p>
                 <SmartScreen file={w.file} key={way} />
               </div>
             </li>
@@ -111,14 +111,12 @@ export default function Install() {
               <span className="inst-n" aria-hidden="true">4</span>
               <div>
                 <h3>Meet your bar</h3>
-                <p>PrismTB appears at the bottom of every monitor, like the live bar at the bottom of this page. Right-click a dock tile to pin or unpin an app. Open Settings from the right island to pick a look. It leaves the Windows taskbar alone until you turn hiding it on.</p>
+                <p>It appears at the bottom of every monitor, like the live bar on this page. Right-click a dock tile to pin an app.</p>
               </div>
             </li>
           </ol>
 
-          <p className="inst-undo"><b>Changed your mind?</b> {way === 'installer'
-            ? 'Open Windows Settings, Apps, find PrismTB and choose Uninstall.'
-            : 'Quit PrismTB and delete the file. The portable file does not update itself.'} Your settings stay in a folder called prismtb inside %APPDATA% until you delete that folder yourself.</p>
+          <p className="inst-undo"><b>Changed your mind?</b> {way === 'installer' ? 'Uninstall it from Windows Settings, Apps.' : 'Quit PrismTB and delete the file.'} Or <a href={SITE.repo}>build it yourself</a>: <code>npm install</code>, then <code>npm run dev</code>.</p>
         </div>
       </div>
     </section>
